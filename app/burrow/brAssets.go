@@ -1,7 +1,9 @@
-package fileSystem
+package burrow
 
 import (
 	"clonopher/app/config"
+	"clonopher/internal"
+
 	"clonopher/internal/loggy"
 	"crypto/sha256"
 	"encoding/hex"
@@ -58,7 +60,7 @@ func (db *Stdb) LoadAssetConfig() error {
 	if !ext {
 		return nil
 	}
-	ok, err := IsFile(path)
+	ok, err := internal.IsFile(path)
 	if !ok {
 		if err != nil {
 			return err
@@ -270,7 +272,7 @@ func ParseAssets(stagings []string) (Assets, error) {
 
 		file.Mu.Lock()
 		if file.Status == StgIdle {
-			ok, err := IsFile(file.Src)
+			ok, err := internal.IsFile(file.Src)
 			if !ok {
 				appErr := loggy.Sayf("something went wrong with <%v>", file.Src)
 				if err != nil {

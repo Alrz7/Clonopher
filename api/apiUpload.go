@@ -1,10 +1,11 @@
 package api
 
 import (
+	"clonopher/app/burrow"
 	"clonopher/app/config"
 	"clonopher/app/core"
 	"clonopher/internal"
-	"clonopher/internal/fileSystem"
+
 	"clonopher/internal/loggy"
 	"errors"
 	"fmt"
@@ -36,7 +37,7 @@ func (api *ApiConfig) HandleProcessFiles(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		finalDstRoot = entry.Destination
 	}
-	ok, err = fileSystem.IsDir(finalDstRoot)
+	ok, err = internal.IsDir(finalDstRoot)
 	if !ok {
 		if err != nil {
 			api.badRequestResponse(w, r, err)
@@ -46,7 +47,7 @@ func (api *ApiConfig) HandleProcessFiles(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	assets, err := fileSystem.ParseAssets(entry.Stagings)
+	assets, err := burrow.ParseAssets(entry.Stagings)
 	rollback := true
 	defer func() {
 		if rollback {
@@ -111,7 +112,7 @@ func (api *ApiConfig) HandleProcessTextFile(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	payload, err := core.New(&config.Default, entry.FileName, entry.Head, []*fileSystem.Asset{}, entry.Description, internal.PlcNone, internal.ApiMode)
+	payload, err := core.New(&config.Default, entry.FileName, entry.Head, []*burrow.Asset{}, entry.Description, internal.PlcNone, internal.ApiMode)
 	if err != nil {
 		api.serverErrorResponse(w, r, err)
 		return
@@ -208,7 +209,7 @@ func (api *ApiConfig) HandleUploadFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = fileSystem.GlobalStagings.AddNewStaging(actualName, filepath.Join(uploadDir, actualName))
+	err = burrow.GlobalStagings.AddNewStaging(actualName, filepath.Join(uploadDir, actualName))
 	if err != nil {
 		api.serverErrorResponse(w, r, err)
 		return

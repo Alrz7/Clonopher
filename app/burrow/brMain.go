@@ -1,7 +1,8 @@
 package burrow
 
 import (
-	"clonopher/internal/fileSystem"
+	"clonopher/app/config"
+	"clonopher/internal"
 	"clonopher/internal/loggy"
 	"path/filepath"
 	"sync"
@@ -83,10 +84,10 @@ func (d *Directory) SetAsGlobal(title string) error {
 }
 
 func NewGlobal(title, path string) (*Directory, error) {
-	ok, err := fileSystem.IsDir(path)
+	ok, err := internal.IsDir(path)
 	if ok {
 		head := New(path)
-		err := head.ExploreGlobal(-1)
+		err := head.ExploreGlobal(config.Default.App.RootExploringDepth)
 		if err != nil {
 			return nil, err
 		}

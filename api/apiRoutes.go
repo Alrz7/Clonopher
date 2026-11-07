@@ -1,16 +1,28 @@
 package api
 
 import (
+	"clonopher/ext"
 	"clonopher/internal"
+	"io/fs"
 	"net/http"
+	"strings"
 
 	"github.com/julienschmidt/httprouter"
 )
 
-func (api *ApiConfig) routes() *httprouter.Router {
+func (api *ApiConfig) routes() (*httprouter.Router, error) {
 	router := httprouter.New()
 
-	router.HandlerFunc(http.MethodGet, "/", api.handleHome)
+	webFS, err := fs.Sub(ext.WebFs, "client/dist")
+	if err != nil {
+		return nil, err
+	}
+
+	router.NotFound = spaHandler(webFS)
+
+	router.GET("/", func(w http.ResponseWriter, r *http.Request, _ httprouter.Params) {
+		spaHandler(webFS).ServeHTTP(w, r)
+	})
 
 	// Payload monitoring
 	router.HandlerFunc(http.MethodGet, "/api/v1/payloads/stats", api.HandleGetPayloadStats)
@@ -28,15 +40,24 @@ func (api *ApiConfig) routes() *httprouter.Router {
 	router.HandlerFunc(http.MethodPost, "/api/v1/payloads/file", api.HandleUploadFile)
 	router.HandlerFunc(http.MethodDelete, "/api/v1/payloads/file", api.HandleDeleteStaging)
 
-	return router
+	return router, nil
 }
 
-func (api *ApiConfig) handleHome(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/" {
-		api.notFoundResponse(w, r)
-		return
-	}
-	api.HealthStatus(w, r)
+func spaHandler(fsys fs.FS) http.Handler {
+	fileServer := http.FileServer(http.FS(fsys))
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := strings.TrimPrefix(r.URL.Path, "/")
+
+		if path != "" {
+			if _, err := fs.Stat(fsys, path); err == nil {
+				fileServer.ServeHTTP(w, r)
+				return
+			}
+		}
+
+		http.ServeFileFS(w, r, fsys, "index.html")
+	})
 }
 
 func (api *ApiConfig) HealthStatus(w http.ResponseWriter, r *http.Request) {

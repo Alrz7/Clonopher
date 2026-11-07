@@ -36,7 +36,7 @@ help:
 	  'build-linux       Build for Linux' \
 	  'build-windows     Build for Windows' \
 	  'build-macos       Build for macOS' \
-	  'clean             Remove the tmp directory' \
+	  'clean             Remove the bin directory' \
 	  'help              Show this help' \
 	  '' \
-	  'Variables: GOARCH=amd64 (default), MAIN_PACKAGE=., BUILD_DIR=tmp'
+	  'Variables: GOARCH=amd64 (default), MAIN_PACKAGE=., BUILD_DIR=bin'

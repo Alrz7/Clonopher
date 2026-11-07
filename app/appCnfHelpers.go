@@ -5,7 +5,6 @@ import (
 	"clonopher/app/config"
 	"clonopher/app/core"
 	"clonopher/internal"
-	"clonopher/internal/fileSystem"
 	"clonopher/internal/loggy"
 	"crypto/rand"
 	"path/filepath"
@@ -33,7 +32,7 @@ func ParseRoots(roots string) error {
 		}
 
 		for key, val := range res {
-			ok, err := fileSystem.IsDir(val)
+			ok, err := internal.IsDir(val)
 			if ok {
 				config.Default.App.Roots[key] = val
 			} else {
@@ -103,14 +102,14 @@ func ParseSources(sources, infos, root, actionPolicy string) ([]*core.Payload, e
 			name = string(nameRunes[:35]) + "..."
 		}
 
-		var assets []*fileSystem.Asset
+		var assets []*burrow.Asset
 		for _, src := range srcs {
-			asset := fileSystem.Asset{
+			asset := burrow.Asset{
 				Mu:       &sync.RWMutex{},
 				ID:       rand.Text(),
 				FileName: name,
 				Src:      src,
-				Status:   fileSystem.StgActive,
+				Status:   burrow.StgActive,
 			}
 			assets = append(assets, &asset)
 		}

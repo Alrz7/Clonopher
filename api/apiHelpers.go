@@ -1,8 +1,8 @@
 package api
 
 import (
+	"clonopher/app/burrow"
 	"clonopher/internal"
-	"clonopher/internal/fileSystem"
 	"clonopher/internal/loggy"
 	"encoding/json"
 	"errors"
@@ -80,7 +80,7 @@ func (api *ApiConfig) readJson(w http.ResponseWriter, r *http.Request, dst any) 
 	return nil
 }
 
-func SetFallbackName(files []*fileSystem.Asset, name *string) {
+func SetFallbackName(files []*burrow.Asset, name *string) {
 	var names []string
 
 	for _, f := range files {

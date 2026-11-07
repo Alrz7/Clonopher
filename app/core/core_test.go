@@ -1,7 +1,7 @@
 package core
 
 import (
-	"clonopher/internal/fileSystem"
+	"clonopher/internal"
 	"path/filepath"
 	"testing"
 )
@@ -31,11 +31,11 @@ import (
 
 func TestLoadExistingClss(t *testing.T) {
 	cnf := ClsConfig{Classifiers: map[string]*CustomCls{}}
-	appdir, err := fileSystem.SetAppDir()
+	appdir, err := internal.SetAppDir()
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = cnf.LoadExistingClassifiers(filepath.Join(appdir, fileSystem.ClsDirName))
+	err = cnf.LoadExistingClassifiers(filepath.Join(appdir, internal.ClsDirName))
 	if err != nil {
 		t.Fatal(err)
 	}

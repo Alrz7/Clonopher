@@ -5,7 +5,7 @@ import (
 	"clonopher/app/config"
 	"clonopher/app/core"
 	"clonopher/internal"
-	"clonopher/internal/fileSystem"
+
 	"clonopher/internal/loggy"
 	"context"
 	"path/filepath"
@@ -21,12 +21,12 @@ var (
 	roots               string
 	srcs                string
 	Destination         string
-	runMode             = internal.CliMode
-	policy              = internal.PlcNotify
-	env                 = "development"
-	port                = 6520
-	infos               string
-	logLevel            string
+	// runMode             = internal.CliMode
+	policy   = internal.PlcNotify
+	env      = "development"
+	port     = 6520
+	infos    string
+	logLevel string
 )
 
 var rootCmd = &cobra.Command{
@@ -101,9 +101,12 @@ var apiCmd = &cobra.Command{
 			Close:   cancel,
 			Options: &config.Default,
 		}
-		apiConf.Run()
 
-		return nil
+		internal.BannerConfig{
+			Port: apiConf.Options.Api.Port,
+		}.RenderBanner()
+
+		return apiConf.Run()
 	},
 }
 
@@ -137,7 +140,7 @@ var cliCmd = &cobra.Command{
 				return loggy.Say(`no destination root was selected, you have to set a root by affing flag -d or --dst <a valid root name in config file or a path
 				 or the root you want you file to be proccessed in or set a root-name as default by adding 'default_root' to app/ section inside your config.`)
 			} else {
-				ok, err := fileSystem.IsDir(config.Default.App.DefaultRoot)
+				ok, err := internal.IsDir(config.Default.App.DefaultRoot)
 				if ok {
 					finalDstRoot = config.Default.App.DefaultRoot
 				} else {
@@ -153,7 +156,7 @@ var cliCmd = &cobra.Command{
 			if !ok {
 				finalDstRoot = Destination
 			}
-			ok, err := fileSystem.IsDir(finalDstRoot)
+			ok, err := internal.IsDir(finalDstRoot)
 			if !ok {
 				if err != nil {
 					return err
@@ -217,7 +220,7 @@ func setCliFlags() {
 	)
 	flags.StringVarP(
 		&logLevel, "loglevel", "l", "",
-		"loglevel for cli",
+		"loglevel for cli: error, warn, info, all",
 	)
 
 }

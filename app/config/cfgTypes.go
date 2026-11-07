@@ -14,14 +14,15 @@ type Config struct {
 }
 
 type App struct {
-	Roots            map[string]string `koanf:"roots"`
-	DefaultRoot      string            `koanf:"default_root"`
-	AppConfigDir     string            `koanf:"config_dir"`
-	DefaultUploadDir string            `koanf:"default_upload_dir"`
-	Version          string            `koanf:"version"`
-	Env              string            `koanf:"env"`
-	RunMode          string            `koanf:"run_mode"`
-	ActionPolicy     string            `koanf:"action_policy"`
+	Roots              map[string]string `koanf:"roots"`
+	DefaultRoot        string            `koanf:"default_root"`
+	AppConfigDir       string            `koanf:"config_dir"`
+	DefaultUploadDir   string            `koanf:"default_upload_dir"`
+	Version            string            `koanf:"version"`
+	Env                string            `koanf:"env"`
+	RunMode            string            `koanf:"run_mode"`
+	ActionPolicy       string            `koanf:"action_policy"`
+	RootExploringDepth int               `koanf:"root_exploring_depth"`
 }
 
 type ProviderOptions struct {

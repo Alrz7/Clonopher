@@ -5,7 +5,6 @@ import (
 	"clonopher/app/config"
 	"clonopher/app/providers"
 	"clonopher/internal"
-	"clonopher/internal/fileSystem"
 	"crypto/rand"
 )
 
@@ -14,7 +13,7 @@ import (
 type Payload struct {
 	Id          string
 	Name        string
-	Assets      fileSystem.Assets
+	Assets      burrow.Assets
 	Head        string
 	Dir         *burrow.Directory
 	Info        *ObjectInfo
@@ -64,7 +63,7 @@ var ExistingCls = ClsConfig{
 	Classifiers: map[string]*CustomCls{},
 }
 
-func New(c *config.Config, name, head string, assets []*fileSystem.Asset, desc, policy, runMode string) (*Payload, error) {
+func New(c *config.Config, name, head string, assets []*burrow.Asset, desc, policy, runMode string) (*Payload, error) {
 	// need to do the validation here
 	dir, ok := burrow.GetFromGlobals(head)
 	if !ok {

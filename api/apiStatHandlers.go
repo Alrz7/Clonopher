@@ -4,7 +4,6 @@ import (
 	"clonopher/app/burrow"
 	"clonopher/app/core"
 	"clonopher/internal"
-	"clonopher/internal/fileSystem"
 	"clonopher/internal/loggy"
 	"maps"
 	"net/http"
@@ -134,7 +133,7 @@ func (api *ApiConfig) HandleGetDirInfo(w http.ResponseWriter, r *http.Request) {
 func (api *ApiConfig) HandleGetStagingFiles(w http.ResponseWriter, r *http.Request) {
 	res := internal.Envelope{}
 
-	stagings := fileSystem.GlobalStagings.GetIdleStagings()
+	stagings := burrow.GlobalStagings.GetIdleStagings()
 	res["stagings"] = stagings
 
 	err := api.writeJSON(w, http.StatusOK, res, nil)
@@ -161,7 +160,7 @@ func (api *ApiConfig) HandleDeleteStaging(w http.ResponseWriter, r *http.Request
 	}
 
 	go func() {
-		err = fileSystem.GlobalStagings.DeleteById(entry.ID)
+		err = burrow.GlobalStagings.DeleteById(entry.ID)
 		if err != nil {
 			loggy.AddNewr("There was an error while deleting Asset", loggy.PdLError, err)
 			return

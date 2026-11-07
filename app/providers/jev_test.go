@@ -199,7 +199,7 @@ Rules:
 		// 		Type: "function",
 		// 		Function: LlmFunction{
 		// 			Name:        "submit_directory_analysis",
-		// 			Description: "Submit a proposed folder brief and file classification recommendation. Does not modify the filesystem.",
+		// 			Description: "Submit a proposed folder brief and file classification recommendation. Does not modify the internal.",
 		// 			Parameters: map[string]any{
 		// 				"type": "object",
 		// 				"properties": map[string]any{
