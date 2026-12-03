@@ -278,7 +278,7 @@ func ParseAssets(stagings []string) (Assets, error) {
 				if err != nil {
 					appErr = loggy.Sayf("something went wrong with <%v>, err: %v", file.Src, err.Error())
 				}
-				loggy.AddNew(appErr.Error(), loggy.PdLError)
+				loggy.AddNew(loggy.PdLError, appErr.Error())
 				file.Mu.Unlock()
 				return assets, appErr
 			}

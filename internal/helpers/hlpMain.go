@@ -55,3 +55,18 @@ func ExtractContent(r string) (string, error) {
 
 	return content, nil
 }
+
+func Pop[T any](s []T) (T, []T, bool) {
+	if len(s) == 0 {
+		var zero T
+		return zero, s, false
+	}
+
+	i := len(s) - 1
+	res := s[i]
+
+	var zero T
+	s[i] = zero
+
+	return res, s[:i], true
+}

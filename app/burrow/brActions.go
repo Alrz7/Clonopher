@@ -41,7 +41,7 @@ func (d *Directory) readHelperFileLocked() error {
 		}
 
 		if filepath.Clean(inf.Path) != filepath.Clean(d.Path) {
-			loggy.Warnf("helper file's path <%v> \n does NOT match the Directory its placed in <%v> \n", inf.Path, d.Path)
+			loggy.AddNewf(loggy.PdLWarn, "helper file's path %v does NOT match the Directory its placed in %v", inf.Path, d.Path)
 		}
 		d.setInfoLocked(&inf)
 	}
@@ -55,7 +55,7 @@ func (d *Directory) InferDirInfo(provider *providers.Provider) error {
 		return nil
 	}
 
-	loggy.AddNew("generating Info...", loggy.PdLInfo)
+	loggy.AddNew(loggy.PdLInfo, "generating Info...")
 	feed := helpers.InfoOptions{
 		&helpers.InfoOption{Info: `dir-path: %v`, Options: []any{d.Path}},
 		&helpers.InfoOption{Info: `sub-dirs: %v`, Options: []any{slices.Collect(maps.Keys(d.Children))}},
@@ -111,7 +111,7 @@ Rules:
 		Brief:     respContent,
 		Modifier:  &InfoProvider{Provider: provider.Name, Model: req.Model}, DirId: id}
 
-	loggy.AddNewf("Info generated! for %v <%v...>", loggy.PdLInfo, d.Path, respContent)
+	loggy.AddNewf(loggy.PdLInfo, "Info generated! for %v <%v...>", d.Path, respContent)
 	err = d.WriteNewHelperFile(d.Info)
 	if err != nil {
 		return err

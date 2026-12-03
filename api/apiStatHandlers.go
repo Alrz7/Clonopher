@@ -162,7 +162,7 @@ func (api *ApiConfig) HandleDeleteStaging(w http.ResponseWriter, r *http.Request
 	go func() {
 		err = burrow.GlobalStagings.DeleteById(entry.ID)
 		if err != nil {
-			loggy.AddNewr("There was an error while deleting Asset", loggy.PdLError, err)
+			loggy.AddNewr(loggy.PdLError, "There was an error while deleting Asset", err)
 			return
 		}
 	}()

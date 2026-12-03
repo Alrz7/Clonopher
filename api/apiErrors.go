@@ -7,7 +7,7 @@ import (
 )
 
 func (api *ApiConfig) errorResponse(w http.ResponseWriter, r *http.Request, status int, AppErr error) {
-	loggy.Error(AppErr)
+	loggy.AddNewr(loggy.PdLError, "HTTP_ERROR", AppErr)
 	env := internal.Envelope{"error": AppErr.Error()}
 	err := api.writeJSON(w, status, env, nil)
 	if err != nil {

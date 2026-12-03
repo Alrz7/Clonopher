@@ -52,7 +52,7 @@ func (a *Actions) GetWinningAction() {
 		}
 	}
 	if res.action == nil {
-		loggy.Warn("no action was dedicated!")
+		loggy.AddNew(loggy.PdLWarn, "no action was dedicated!")
 		a.Current = &ACTUncertain{ShouldReServe: false}
 	} else {
 		a.Current = *res.action
@@ -74,10 +74,10 @@ func (a *ActMove) Run(p *Payload) error {
 	defer p.Dir.Mu.RUnlock()
 	options := slices.Collect(maps.Keys(p.Dir.Children))
 	slices.Sort(options)
-	loggy.AddNewf("options: %v", loggy.PdLInfo, strings.Join(options, ","))
+	loggy.AddNewf(loggy.PdLInfo, "options: %v", strings.Join(options, ","))
 	// filepath.Base(a.Dst.Path)
 	dstName := filepath.Base(a.Dst.Path)
-	loggy.AddNewf("moving to --> %v", loggy.PdLInfo, dstName)
+	loggy.AddNewf(loggy.PdLInfo, "moving to --> %v", dstName)
 	p.SetNext(a.Dst)
 	return nil
 }
@@ -92,7 +92,7 @@ type ACTUnDefined struct {
 }
 
 func (a *ACTUnDefined) Run(p *Payload) error {
-	loggy.AddNew("action Undefined", loggy.PdLInfo)
+	loggy.AddNew(loggy.PdLInfo, "action Undefined")
 	return nil
 }
 func (a *ACTUnDefined) ReServe() bool {
@@ -109,7 +109,7 @@ type ACTUncertain struct {
 }
 
 func (a *ACTUncertain) Run(p *Payload) error {
-	loggy.AddNew("im realy uncertain about this!, ngl", loggy.PdLInfo)
+	loggy.AddNew(loggy.PdLInfo, "im realy uncertain about this!, ngl")
 	return nil
 }
 func (a *ACTUncertain) ReServe() bool {
@@ -130,7 +130,7 @@ func (a *ACTCreateNewFolder) Type() string {
 }
 
 func (a *ACTCreateNewFolder) Run(p *Payload) error {
-	loggy.AddNewf("creating new Folder", loggy.PdLInfo)
+	loggy.AddNewf(loggy.PdLInfo, "creating new Folder")
 	return p.NewDirectoryWithInfo()
 }
 func (a *ACTCreateNewFolder) ReServe() bool {
@@ -165,18 +165,18 @@ func (p *Payload) Drop() error {
 			if err != nil {
 				return err
 			}
-			loggy.AddNewf("Lets Drop it here: %v", loggy.PdLInfo, finalPath)
+			loggy.AddNewf(loggy.PdLInfo, "Lets Drop it here: %v", finalPath)
 		case internal.PlcMove:
 			finalPath, err := p.Dir.SubmitDropFileHere(asset.Src)
 			if err != nil {
 				return err
 			}
-			loggy.AddNewf("Lets Drop it here: %v", loggy.PdLInfo, finalPath)
+			loggy.AddNewf(loggy.PdLInfo, "Lets Drop it here: %v", finalPath)
 		case internal.PlcNone:
 			return nil
 		default:
 			finalPath := filepath.Join(p.Dir.Path, filepath.Base(asset.Src))
-			loggy.AddNewf("Lets Drop it here; ", loggy.PdLInfo, finalPath)
+			loggy.AddNewf(loggy.PdLInfo, "Lets Drop it here: %v", finalPath)
 		}
 	}
 	return nil

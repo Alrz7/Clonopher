@@ -134,7 +134,7 @@ func (api *ApiConfig) HandleProcessTextFile(w http.ResponseWriter, r *http.Reque
 		if err != nil {
 			payload.ShiftError(err)
 			return
-		}
+		} 
 
 		path := filepath.Join(dst, entry.FileName)
 

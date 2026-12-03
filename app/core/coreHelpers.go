@@ -2,6 +2,7 @@ package core
 
 import (
 	"clonopher/app/burrow"
+	"clonopher/app/config"
 	"clonopher/app/providers"
 	"clonopher/internal/helpers"
 	"clonopher/internal/loggy"
@@ -38,7 +39,7 @@ func (c *ClsConfig) LoadExistingClassifiers(dir string) error {
 				for clsTitle, cls := range newLoad.Classifiers {
 					cls.Name = clsTitle
 					if _, ok := c.Classifiers[cls.Name]; ok {
-						loggy.Warnf("a classifier called '%v' already exists!, rename the second one here in [%v] to prevent owerWrite!", name, path)
+						loggy.AddNewf(loggy.PdLWarn, "a classifier called '%v' already exists!, rename the second one here in [%v] to prevent owerWrite!", name, path)
 					}
 					c.Classifiers[cls.Name] = cls
 				}
@@ -79,9 +80,12 @@ func (p *Payload) SelectRelevantClassifiers(c *ClsConfig) (*releventCls, error) 
 
 	if len(req.Questions) > 0 {
 
-		sctx, cancel := context.WithTimeout(context.Background(), 600*time.Second)
+		sctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
-		resp, err := req.Send(sctx)
+
+		resp, err := config.Default.JevProviders.Retryer.Do(sctx, func(ctx context.Context) (*providers.JevResponse, error) {
+			return req.Send(sctx)
+		})
 		if err != nil {
 			return nil, err
 		}

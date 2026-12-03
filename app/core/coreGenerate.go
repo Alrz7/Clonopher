@@ -67,7 +67,7 @@ func (p *Payload) NewDirectoryWithInfo() error {
 
 	p.Dir.Mu.RLock()
 	oldPath := p.Dir.Path
-	loggy.AddNewf("generating Info...", loggy.PdLInfo)
+	loggy.AddNewf(loggy.PdLInfo, "generating Info...")
 	feed := helpers.InfoOptions{
 		&helpers.InfoOption{Info: `file-name: %v`, Options: []any{p.Name}},
 		&helpers.InfoOption{Info: `file-info: %v`, Options: []any{p.Info.Render()}},
@@ -157,7 +157,7 @@ Return JSON only. Do not include Markdown, headings, or explanations.`
 	newDirectory := burrow.New(newPath)
 
 	newDirectory.SetInfo(&burrow.DirInfo{Path: newDirectory.Path, CreatedAt: time.Now(), UpdatedAt: time.Now(), Brief: respContent.Brief, Creator: &burrow.InfoProvider{Provider: p.LlmProvider.Name, Model: req.Model}})
-	loggy.AddNewf("Info generated! for %v <%v...>", loggy.PdLInfo, p.Name, respContent.Brief)
+	loggy.AddNewf(loggy.PdLInfo, "Info generated! for %v <%v...>", p.Name, respContent.Brief)
 	err = newDirectory.WriteNewHelperFile(newDirectory.Info)
 	if err != nil {
 		return err

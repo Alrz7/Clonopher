@@ -133,7 +133,7 @@ func ParseSources(sources, infos, root, actionPolicy string) ([]*core.Payload, e
 	}
 
 	return res, nil
-}
+} 
 
 func parseSourceGroups(sources string) ([][]string, error) {
 	var (

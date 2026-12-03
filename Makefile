@@ -10,6 +10,10 @@ GOARCH ?= amd64
 build: build-all
 build-all: build-linux build-windows build-macos
 
+# Build frontend once.
+build-client:
+	pnpm --dir ext/client build
+
 # Build for Linux.
 build-linux:
 	@mkdir -p "$(BUILD_DIR)"

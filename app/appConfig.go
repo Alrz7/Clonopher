@@ -175,13 +175,12 @@ var cliCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-
 		wg := sync.WaitGroup{}
 		for _, p := range payloads {
 			run := func() {
 				_, err := p.Serve()
 				if err != nil {
-					loggy.Error(err)
+					loggy.AddNew(loggy.PdLError, err.Error())
 				}
 			}
 			wg.Go(run)

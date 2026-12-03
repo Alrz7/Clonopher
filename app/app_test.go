@@ -12,3 +12,4 @@ func TestParseRoot(t *testing.T)  {
 	}
 	t.Log(burrow.Globals)
 }
+

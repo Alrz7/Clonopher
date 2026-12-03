@@ -29,6 +29,7 @@ type ProviderOptions struct {
 	All            map[string]*providers.Provider `koanf:"all"`
 	ActiveProvider string                         `koanf:"active_provider"`
 	ActiveModel    string                         `koanf:"active_model"`
+	Retryer        loggy.Retryer                  `koanf:"retryer"`
 }
 
 type CliOptions struct {

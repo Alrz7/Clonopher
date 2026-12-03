@@ -23,8 +23,8 @@ var (
 	payloadTUITitleStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("205"))
 	payloadTIDimStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
 	payloadTISuccess     = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#16b48f"))
-	payloadTIError       = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#973245"))
-	payloadTIWarn        = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#b59232"))
+	payloadTIError       = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#c00d2e"))
+	payloadTIWarn        = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#e4ad17"))
 	payloadTIState       = lipgloss.NewStyle().Foreground(lipgloss.Color("#52c1c5"))
 
 	ErrPayloadTUIInterrupted = errors.New("payload TUI interrupted by user")
@@ -500,6 +500,16 @@ func readPayloadTUILogs(
 		}
 	}
 
+	GlbLogs := loggy.GetAll()
+	for _, log := range GlbLogs {
+		if livePayloadLogVisible(level, log) {
+			logs = append(logs, payloadTUILogRow{
+				payloadName: "App",
+				log:         log,
+			})
+		}
+	}
+
 	if limit > 0 && len(logs) > limit {
 		logs = logs[len(logs)-limit:]
 	}
@@ -583,11 +593,21 @@ func printPayloadResults(logLevel string) {
 		}
 	}
 
+	GlbLogs := loggy.GetAll()
+	for _, log := range GlbLogs {
+		if livePayloadLogVisible(logLevel, log) {
+			matched = append(matched, payloadTUILogRow{
+				payloadName: "App",
+				log:         log,
+			})
+		}
+	}
+
 	if len(matched) == 0 {
 		return
 	}
 
-	fmt.Println("\nPayload logs:")
+	fmt.Println("\nlogs:")
 
 	for _, entry := range matched {
 		fmt.Println(renderPayloadLogLine(entry, 120))

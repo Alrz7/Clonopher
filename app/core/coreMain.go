@@ -1,6 +1,7 @@
 package core
 
 import (
+	"clonopher/app/config"
 	"clonopher/app/providers"
 	"clonopher/internal"
 	"clonopher/internal/loggy"
@@ -114,7 +115,9 @@ func (p *Payload) Classify(req *providers.JevRequest, classifiers *releventCls) 
 	defer cancel()
 
 	req.State = p.GetState()
-	resp, err := req.Send(sctx)
+	resp, err := config.Default.JevProviders.Retryer.Do(sctx, func(ctx context.Context) (*providers.JevResponse, error) {
+		return req.Send(sctx)
+	})
 	if err != nil {
 		return nil, err
 	}
