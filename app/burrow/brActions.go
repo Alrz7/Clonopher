@@ -109,15 +109,20 @@ Rules:
 		CreatedAt: time.Now(),
 		UpdatedAt: time.Now(),
 		Brief:     respContent,
-		Modifier:  &InfoProvider{Provider: provider.Name, Model: req.Model}, DirId: id}
-
+		Creator:   &InfoProvider{Provider: provider.Name, Model: req.Model},
+		DirId:     id}
 	loggy.AddNewf(loggy.PdLInfo, "Info generated! for %v <%v...>", d.Path, respContent)
+	d.Mu.RUnlock()
+
+	d.Mu.Lock()
+	defer d.Mu.Unlock()
+
+	d.setInfoLocked(&inf)
 	err = d.WriteNewHelperFile(d.Info)
 	if err != nil {
 		return err
 	}
-	d.Mu.RUnlock()
-	d.SetInfo(&inf)
+
 	return nil
 }
 

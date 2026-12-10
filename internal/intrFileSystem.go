@@ -108,3 +108,14 @@ func DefaultRoots() map[string]string {
 		"Templates": xdg.UserDirs.Templates,
 	}
 }
+
+func PreparePaths(path string) (string, string, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return "", "", loggy.Sayf("invalid path %q: %w", path, err)
+	}
+	if info.IsDir() {
+		return path, filepath.Join(path, ConfigFileName), nil
+	}
+	return filepath.Dir(path), path, nil
+}

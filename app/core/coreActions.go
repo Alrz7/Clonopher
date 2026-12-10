@@ -165,18 +165,18 @@ func (p *Payload) Drop() error {
 			if err != nil {
 				return err
 			}
-			loggy.AddNewf(loggy.PdLInfo, "Lets Drop it here: %v", finalPath)
+			loggy.AddNewf(loggy.PdLInfo, "Lets Copy it here: %v", finalPath)
 		case internal.PlcMove:
 			finalPath, err := p.Dir.SubmitDropFileHere(asset.Src)
 			if err != nil {
 				return err
 			}
-			loggy.AddNewf(loggy.PdLInfo, "Lets Drop it here: %v", finalPath)
+			loggy.AddNewf(loggy.PdLInfo, "Lets Move it here: %v", finalPath)
 		case internal.PlcNone:
 			return nil
 		default:
 			finalPath := filepath.Join(p.Dir.Path, filepath.Base(asset.Src))
-			loggy.AddNewf(loggy.PdLInfo, "Lets Drop it here: %v", finalPath)
+			loggy.AddNewf(loggy.PdLInfo, "We've reached the destination!: %v", finalPath)
 		}
 	}
 	return nil

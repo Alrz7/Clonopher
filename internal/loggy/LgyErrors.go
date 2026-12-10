@@ -5,69 +5,83 @@ import (
 	"fmt"
 )
 
-type AppErr string
-
-type Error struct {
-	Op   string
-	Type AppErr
-	Err  error
+type ErTp string
+type AppErr struct {
+	Type    ErTp
+	Message string
+	Origin  error
 }
 
-func (e *Error) Error() string {
-	return fmt.Sprintf("%s: %v", e.Op, e.Err)
+func New(tp ErTp, err error) AppErr {
+	return AppErr{
+		Type:   tp,
+		Origin: err,
+	}
 }
 
-func (e *Error) Unwrap() error {
-	return e.Err
+func (e AppErr) Error() string {
+	res := ""
+
+	if e.Type != "" {
+		res += fmt.Sprintf("type: %s | ", e.Type)
+	}
+	if e.Message != "" {
+		res += fmt.Sprintf("message: %s | ", e.Message)
+	}
+
+	if e.Origin != nil {
+		res += fmt.Sprintf("origin: %v", e.Origin.Error())
+	}
+
+	return res
+}
+
+func (e AppErr) Unwrap() error {
+	return e.Origin
 }
 
 const (
-	ErrInvalidInput AppErr = "invalid_input"
-	ErrNotFound     AppErr = "notFound"
-	ErrPermission   AppErr = "permission"
-	ErrUnavailable  AppErr = "unavailable"
-	ErrRateLimited  AppErr = "rateLimited"
-	ErrCanceled     AppErr = "canceled"
-	ErrInternal     AppErr = "internal"
+	ErrInvalidInput ErTp = "invalid_input"
+	ErrNotFound     ErTp = "notFound"
+	ErrPermission   ErTp = "permission"
+	ErrUnavailable  ErTp = "unavailable"
+	ErrRateLimited  ErTp = "rateLimited"
+	ErrCanceled     ErTp = "canceled"
+	ErrInternal     ErTp = "internal"
 
-	ErrDbConnection        AppErr = "dbConnection"
-	ErrDbQuery             AppErr = "dbQuery"
-	ErrNoRecord            AppErr = "noRecord"
-	ErrDuplicate           AppErr = "duplicateRecord"
-	ErrMigration           AppErr = "migrationFailed"
-	ErrDuplicateRecord     AppErr = "DUPLICATE_RECORD"
-	ErrForeignKeyViolation AppErr = "FOREIGN_KEY_VIOLATION"
-	ErrNotNullViolation    AppErr = "NOT_NULL_VIOLATION"
-	ErrCheckViolation      AppErr = "CHECK_VIOLATION"
-	ErrValueTooLong        AppErr = "VALUE_TOO_LONG"
-	ErrTransactionConflict AppErr = "TRANSACTION_CONFLICT"
-	ErrDeadlockDetected    AppErr = "DEADLOCK_DETECTED"
-	ErrQueryTimeout        AppErr = "QUERY_TIMEOUT"
-	ErrDatabaseUnavailable AppErr = "DATABASE_UNAVAILABLE"
+	ErrUnauthorized ErTp = "unauthorized"
+	ErrForbidden    ErTp = "forbidden"
+	ErrInvalidToken ErTp = "invalidToken"
+	ErrExpiredToken ErTp = "expiredToken"
 
-	ErrUnauthorized AppErr = "unauthorized"
-	ErrForbidden    AppErr = "forbidden"
-	ErrInvalidToken AppErr = "invalidToken"
-	ErrExpiredToken AppErr = "expiredToken"
+	ErrBadRequest           ErTp = "badRequest"
+	ErrValidationFailedErTp      = "validationFailed"
+	ErrConflict             ErTp = "conflict"
+	ErrPayloadTooLarge      ErTp = "payloadTooLarge"
+	ErrTimeout              ErTp = "timeout"
+	ErrExternalApi          ErTp = "externalApiFailed"
+	ErrWsHandshake          ErTp = "wsHandshakeFailed"
+	ErrWsClosed             ErTp = "wsClosed"
 
-	ErrBadRequest       AppErr = "badRequest"
-	ErrValidationFailed AppErr = "validationFailed"
-	ErrConflict         AppErr = "conflict"
-	ErrPayloadTooLarge  AppErr = "payloadTooLarge"
-	ErrTimeout          AppErr = "timeout"
-	ErrExternalApi      AppErr = "externalApiFailed"
-	ErrWsHandshake      AppErr = "wsHandshakeFailed"
-	ErrWsClosed         AppErr = "wsClosed"
+	ErrInternalServer ErTp = "internalServer"
+	ErrNotImplemented ErTp = "notImplemented"
+	ErrFileIO         ErTp = "fileSystemError"
+	ErrUnexpected     ErTp = "unexpectedError"
 
-	ErrInternalServer AppErr = "internalServer"
-	ErrNotImplemented AppErr = "notImplemented"
-	ErrFileIO         AppErr = "fileSystemError"
-
-	ErrUnexpected AppErr = "unexpectedError"
+	// network
+	ErrHttpDoError   ErTp = "httpDoError"
+	ErrRedirectError ErTp = "redirectError"
+	ErrNetworkConn   ErTp = "networkConn"
+	ErrDNSResolution ErTp = "dnsResolution"
+	ErrConnRefused   ErTp = "connRefused"
+	ErrConnReset     ErTp = "connReset"
+	ErrConnTimeout   ErTp = "connTimeout"
+	ErrTLSShake      ErTp = "tlsShake"
+	ErrHTTPProtocol  ErTp = "httpProtocol"
 )
 
-func ErsContains(ers []AppErr, target error) (bool, AppErr) {
-	if rec, ok := errors.AsType[*Error](target); ok {
+func ErsContains(ers []ErTp, target error) (bool, ErTp) {
+	if rec, ok := errors.AsType[AppErr](target); ok {
 		for _, tp := range ers {
 			if tp == rec.Type {
 				return true, rec.Type

@@ -83,12 +83,13 @@ func (api *ApiConfig) HandleProcessFiles(w http.ResponseWriter, r *http.Request)
 		if err != nil {
 			payload.ShiftError(err)
 			return
-		}
-
-		err = payload.Drop()
-		if err != nil {
-			payload.ShiftError(err)
-			return
+		} else {
+			assets.SetAsDone()
+			err := burrow.GlobalStagings.DeleteByGroup(assets)
+			if err != nil {
+				payload.ShiftError(err)
+				return
+			}
 		}
 	}()
 }
@@ -134,7 +135,7 @@ func (api *ApiConfig) HandleProcessTextFile(w http.ResponseWriter, r *http.Reque
 		if err != nil {
 			payload.ShiftError(err)
 			return
-		} 
+		}
 
 		path := filepath.Join(dst, entry.FileName)
 

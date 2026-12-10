@@ -3,16 +3,15 @@ package loggy
 import (
 	"context"
 	"errors"
-	"math/rand"
+	"fmt"
 	"time"
 )
 
 type Retryer struct {
 	MaxAttempts   int              `koanf:"max_atempt"`
-	BaseDelay     time.Duration    `koanf:"base_delay"`
-	MaxDelay      time.Duration    `koanf:"max_delay"`
-	Retryables    []AppErr         `koanf:"retryable_errors"`
-	RetryableFunc func(error) bool `koanf:"-"`
+	Delay         time.Duration    `koanf:"delay"`
+	Retryables    []ErTp           `koanf:"retryables"`
+	RetryableFunc func(error) bool `koanf:"-" yaml:"-"`
 }
 
 func (r Retryer) Do[resp any](ctx context.Context, f func(context.Context) (resp, error)) (resp, error) {
@@ -29,14 +28,8 @@ func (r Retryer) Do[resp any](ctx context.Context, f func(context.Context) (resp
 		attempts = 1
 	}
 
-	base := r.BaseDelay
-	if base <= 0 {
-		base = 250 * time.Millisecond
-	}
-
-	max := r.MaxDelay
-	if max <= 0 || max < base {
-		max = 5 * time.Second
+	if r.Delay <= 0 {
+		r.Delay = 250 * time.Millisecond
 	}
 
 	var lastErr error
@@ -53,28 +46,33 @@ func (r Retryer) Do[resp any](ctx context.Context, f func(context.Context) (resp
 			return res, errors.Join(lastErr, ctx.Err())
 		}
 
-		if r.RetryableFunc == nil || !r.RetryableFunc(err) || attempt == attempts {
-			if ok, _ := ErsContains(r.Retryables, err); !ok {
-				return res, lastErr
+		if r.RetryableFunc == nil {
+			r.RetryableFunc = func(err error) bool {
+				ok, _ := ErsContains(r.Retryables, err)
+				return ok
 			}
 		}
 
-		delay := base
-		for i := 1; i < attempt && delay < max; i++ {
-			if delay > max/2 {
-				delay = max
+		if !r.RetryableFunc(err) || attempt == attempts {
+			aperr, ok := errors.AsType[AppErr](err)
+			if !ok {
+				aperr = AppErr{
+					Message: fmt.Sprintf("- %v attempts failed", attempt),
+					Origin:  err,
+				}
 			} else {
-				delay *= 2
+				aperr.Message += fmt.Sprintf("- %v attempts failed", attempt)
 			}
+
+			lastErr = aperr
+			return res, lastErr
 		}
 
-		if delay > max {
-			delay = max
+		timer := time.NewTimer(r.Delay)
+
+		if attempt >= 1 {
+			AddNew(PdLWarn, lastErr.Error()+" [ "+fmt.Sprintf("attempt(%v/%v) retrying after %v second(s) ]", attempt, attempts, r.Delay.Seconds()))
 		}
-
-		delay = time.Duration(rand.Int63n(int64(delay) + 1))
-
-		timer := time.NewTimer(delay)
 
 		select {
 		case <-ctx.Done():

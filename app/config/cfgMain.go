@@ -12,23 +12,26 @@ import (
 )
 
 // ---------- < Main Functions > ------------
-func (c *Config) Setup(configDir string) (bool, error) {
-	DefaultConfigFilePath := filepath.Join(configDir, internal.ConfigFileName)
+func (c *Config) Setup(path string) (bool, error) {
+	configDir, configPath, err := internal.PreparePaths(path)
+	if err != nil {
+		return false, err
+	}
 
-	pair := internal.BinPair{Path: DefaultConfigFilePath,
+	pair := internal.BinPair{Path: configPath,
 		GetByte: func() ([]byte, error) {
 			c.Init(configDir)
 			return yml.Marshal(c)
 		}}
 
-	err := pair.InitIfNotExists()
+	err = pair.InitIfNotExists()
 	if err != nil {
 		return false, err
 	}
 
 	if pair.Res {
 		err = K.Load(
-			file.Provider(DefaultConfigFilePath), yaml.Parser())
+			file.Provider(configPath), yaml.Parser())
 		if err != nil {
 			return false, err
 		}

@@ -39,17 +39,17 @@ type ApiOptions struct {
 	Port int `koanf:"port"`
 }
 
-func (c *Config) GetActiveJevProvider() *providers.Provider {
+func (c *Config) GetActiveJevProvider() (*providers.Provider, error) {
 	provider, ok := c.JevProviders.All[c.JevProviders.ActiveProvider]
 	if !ok {
-		loggy.Fatalf("Active-JevProvider <%v> Is NOT initiated inside configs...", c.JevProviders.ActiveProvider)
+		return nil, loggy.Sayf("Active-JevProvider <%v> Is NOT initiated inside configs...", c.JevProviders.ActiveProvider)
 	}
-	return provider
+	return provider, nil
 }
-func (c *Config) GetActiveLlmProvider() *providers.Provider {
+func (c *Config) GetActiveLlmProvider() (*providers.Provider, error) {
 	provider, ok := c.LlmProviders.All[c.LlmProviders.ActiveProvider]
 	if !ok {
-		loggy.Fatalf("Active-LlmProvider <%v> Is NOT initiated inside configs...", c.JevProviders.ActiveProvider)
+		return nil, loggy.Sayf("Active-LlmProvider <%v> Is NOT initiated inside configs...", c.LlmProviders.ActiveProvider)
 	}
-	return provider
+	return provider, nil
 }

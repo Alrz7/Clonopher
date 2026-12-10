@@ -198,10 +198,41 @@ func (db *Stdb) DeleteById(id string) error {
 	return nil
 }
 
+func (db *Stdb) DeleteByGroup(assets Assets) error {
+	GlMu.Lock()
+	defer GlMu.Unlock()
+
+	for _, asset := range assets {
+		existing, ok := db.GetById(asset.ID)
+		if !ok {
+			continue
+		}
+		err := db.LockedCleanByCon(asset.ID, existing, []AssetStat{StgDone, StgClean, StgIdle})
+		if err != nil {
+			return err
+		}
+	}
+
+	for asId, as := range *db {
+		err := db.LockedCleanByCon(asId, as, []AssetStat{StgClean})
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
 func (a *Asset) SetAsDone() {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
 	a.Status = StgDone
+}
+
+func (a Assets) SetAsDone() {
+	for _, assest := range a {
+		assest.SetAsDone()
+	}
 }
 
 func (db *Stdb) GetIdleStagings() map[string]Asset {

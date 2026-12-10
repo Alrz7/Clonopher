@@ -51,7 +51,7 @@ type CstmCriteria struct {
 }
 
 type ObjectInfo struct {
-	Description string            `json:"descruption"`
+	Description string            `json:"description"`
 	Options     internal.Envelope `json:"options"`
 }
 type Options struct {
@@ -76,15 +76,26 @@ func New(c *config.Config, name, head string, assets []*burrow.Asset, desc, poli
 
 	id := rand.Text()
 
+	defJevProvider, err := c.GetActiveJevProvider()
+	if err != nil {
+		return nil, err
+	}
+	defLlmProvider, err := c.GetActiveLlmProvider()
+	if err != nil {
+		return nil, err
+	}
+
 	Payload := Payload{
-		Id:          id,
-		Head:        head,
-		Name:        name,
-		Assets:      assets,
-		Info:        &ObjectInfo{},
+		Id:     id,
+		Head:   head,
+		Name:   name,
+		Assets: assets,
+		Info: &ObjectInfo{
+			Description: desc,
+		},
 		Dir:         dir,
-		JevProvider: c.GetActiveJevProvider(),
-		LlmProvider: c.GetActiveLlmProvider(),
+		JevProvider: defJevProvider,
+		LlmProvider: defLlmProvider,
 		Options: &Options{
 			ActionPolicy: policy,
 			RunMode:      runMode,

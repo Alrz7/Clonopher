@@ -11,7 +11,6 @@ import (
 	"slices"
 )
 
-
 func (req *JevRequest) Send(ctx context.Context) (*JevResponse, error) {
 	err := DoesSupportModel(req.Provider.Url, req.Provider.Models, string(req.Model))
 	if err != nil {
@@ -31,15 +30,16 @@ func (req *JevRequest) Send(ctx context.Context) (*JevResponse, error) {
 	if err != nil {
 		return nil, err
 	}
-	
+
 	httpReq.Header.Set("Content-Type", "application/json")
 	if req.Provider.ApiKey != "" {
 		httpReq.Header.Set("Authorization", req.Provider.ApiKey)
 	}
-	
+
 	resp, err := http.DefaultClient.Do(httpReq)
+
 	if err != nil {
-		return nil, err
+		return nil, loggy.New(loggy.ErrNetworkConn, err)
 	}
 	defer resp.Body.Close()
 
