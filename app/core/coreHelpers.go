@@ -2,7 +2,6 @@ package core
 
 import (
 	"clonopher/app/burrow"
-	"clonopher/app/config"
 	"clonopher/app/providers"
 	"clonopher/internal/helpers"
 	"clonopher/internal/loggy"
@@ -19,6 +18,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// ---- classifiers ----
 func (c *ClsConfig) LoadExistingClassifiers(dir string) error {
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -29,17 +29,28 @@ func (c *ClsConfig) LoadExistingClassifiers(dir string) error {
 			if strings.Contains(name, ".cls.yaml") {
 				b, err := os.ReadFile(path)
 				if err != nil {
-					loggy.Fatal(err)
+					return err
 				}
 				var newLoad ClsConfig
 				err = yaml.Unmarshal(b, &newLoad)
 				if err != nil {
 					return err
 				}
+
+				for clsTitle, cls := range newLoad.Classifiers {
+					for crtName, crt := range cls.Criteria {
+						action, exists := DefaultActions.GetAction(crt.ActionTitle)
+						if !exists {
+							return loggy.Sayf("Action %v was Not Defined!, classifier: %v / criteria: %v", crt.ActionTitle, clsTitle, crtName)
+						}
+						crt.Action = action
+					}
+				}
+
 				for clsTitle, cls := range newLoad.Classifiers {
 					cls.Name = clsTitle
 					if _, ok := c.Classifiers[cls.Name]; ok {
-						loggy.AddNewf(loggy.PdLWarn, "a classifier called '%v' already exists!, rename the second one here in [%v] to prevent owerWrite!", name, path)
+						loggy.AddNewf(loggy.PdLWarn, "a classifier called '%v' already exists!, rename the second one here in [%v] to prevent overwrite!", name, path)
 					}
 					c.Classifiers[cls.Name] = cls
 				}
@@ -83,9 +94,7 @@ func (p *Payload) SelectRelevantClassifiers(c *ClsConfig) (*releventCls, error) 
 		sctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
 
-		resp, err := config.Default.JevProviders.Retryer.Do(sctx, func(ctx context.Context) (*providers.JevResponse, error) {
-			return req.Send(sctx)
-		})
+		resp, err := req.Send(sctx)
 		if err != nil {
 			return nil, err
 		}
@@ -106,7 +115,7 @@ func (p *Payload) SelectRelevantClassifiers(c *ClsConfig) (*releventCls, error) 
 				continue
 			}
 			relvs = append(relvs, struct {
-				Cls   *CustomCls
+				Cls   *Classifier
 				Power float64
 			}{Cls: cls, Power: *res.Noul})
 		}
@@ -114,7 +123,7 @@ func (p *Payload) SelectRelevantClassifiers(c *ClsConfig) (*releventCls, error) 
 
 	if len(relvs) == 0 {
 		var fallback = struct {
-			Cls   *CustomCls
+			Cls   *Classifier
 			Power float64
 		}{Power: 1.0}
 
@@ -147,7 +156,7 @@ func (p *Payload) GetState() string {
 
 		&helpers.InfoOption{Info: `Representative files in current directory: %v`, Options: []any{p.Dir.Files}},
 
-		&helpers.InfoOption{Info: `Available child directories: %v`, Options: []any{slices.Sorted(maps.Keys(p.Dir.Children))}},
+		&helpers.InfoOption{Info: `Available child directories (sub-directories): %v`, Options: []any{slices.Sorted(maps.Keys(p.Dir.Children))}},
 	}
 	return infoOptions.ConcatIfExists()
 }

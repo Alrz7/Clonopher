@@ -2,6 +2,7 @@ package core
 
 import (
 	"clonopher/app/burrow"
+	"clonopher/internal"
 	"clonopher/internal/loggy"
 	"fmt"
 	"sort"
@@ -30,15 +31,15 @@ const (
 
 type Log = loggy.PydLog
 type PayloadStatus struct {
-	Mu         *sync.RWMutex       `json:"-"`
-	ID         string              `json:"id"`
-	Name       string              `json:"name"`
-	Directory  *burrow.Directory   `json:"-"`
-	Road       []*burrow.Directory `json:"-"`
-	State      PayloadState        `json:"state"`
-	Iteration  int                 `json:"iteration"`
-	LastAction string              `json:"lastAction"`
-	Actions    []string            `json:"actions"`
+	Mu         *sync.RWMutex         `json:"-"`
+	ID         string                `json:"id"`
+	Name       string                `json:"name"`
+	Directory  *burrow.Directory     `json:"-"`
+	Road       []*burrow.Directory   `json:"-"`
+	State      PayloadState          `json:"state"`
+	Iteration  int                   `json:"iteration"`
+	LastAction internal.ActionType   `json:"lastAction"`
+	Actions    []internal.ActionType `json:"actions"`
 	Logs       []Log
 
 	//api-spec-paramters
@@ -55,7 +56,7 @@ func (p *Payload) ShiftDir(dir *burrow.Directory) {
 	pStat.Directory = dir
 }
 
-func (p *Payload) ShiftAction(action string) {
+func (p *Payload) ShiftAction(action internal.ActionType) {
 	pStat := Stats.Get(p.Id)
 	pStat.Mu.Lock()
 	defer pStat.Mu.Unlock()

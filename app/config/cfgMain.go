@@ -1,8 +1,11 @@
 package config
 
 import (
+	"clonopher/app/providers"
 	"clonopher/internal"
+	"clonopher/internal/loggy"
 	"path/filepath"
+	"time"
 
 	"github.com/knadh/koanf/parsers/yaml"
 	"github.com/knadh/koanf/providers/file"
@@ -52,13 +55,24 @@ func (c *Config) Setup(path string) (bool, error) {
 		if prv.Name == "" {
 			prv.Name = title
 		}
+		applyDefaultRetry(prv, c.JevProviders.Retryer)
 	}
 	for title, prv := range c.LlmProviders.All {
 		if prv.Name == "" {
 			prv.Name = title
 		}
+		applyDefaultRetry(prv, c.LlmProviders.Retryer)
 	}
 	return true, nil
+}
+
+// applyDefaultRetry makes retry settings written once under provider options
+// apply to every provider that does not override them itself.
+func applyDefaultRetry(p *providers.Provider, def loggy.Retryer) {
+	if p == nil || p.Retry.MaxAttempts != 0 || len(p.Retry.Retryables) != 0 {
+		return
+	}
+	p.Retry = def
 }
 
 // ------- <Default Config> ------
@@ -95,6 +109,28 @@ func (c *Config) Init(AppConfigDir string) {
 	c.Cli = &CliOptions{
 		LogLevel: "all",
 	}
-	c.JevProviders = &ProviderOptions{}
-	c.LlmProviders = &ProviderOptions{}
+	c.JevProviders = &ProviderOptions{Retryer: defaultRetryer()}
+	c.LlmProviders = &ProviderOptions{Retryer: defaultRetryer()}
+}
+
+// defaultRetryer is what a fresh config gets: retry transient network and
+// server-side failures, keep 4xx permanent.
+func defaultRetryer() loggy.Retryer {
+	return loggy.Retryer{
+		MaxAttempts: 3,
+		Delay:       time.Second,
+		Retryables: []loggy.ErTp{
+			loggy.ErrHttpDoError,
+			loggy.ErrNetworkConn,
+			loggy.ErrDNSResolution,
+			loggy.ErrConnRefused,
+			loggy.ErrConnReset,
+			loggy.ErrConnTimeout,
+			loggy.ErrTLSShake,
+			loggy.ErrTimeout,
+			loggy.ErrRateLimited,
+			loggy.ErrUnavailable,
+			loggy.ErrInternalServer,
+		},
+	}
 }

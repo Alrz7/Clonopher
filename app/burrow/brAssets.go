@@ -203,7 +203,7 @@ func (db *Stdb) DeleteByGroup(assets Assets) error {
 	defer GlMu.Unlock()
 
 	for _, asset := range assets {
-		existing, ok := db.GetById(asset.ID)
+		existing, ok := (*db)[asset.ID]
 		if !ok {
 			continue
 		}

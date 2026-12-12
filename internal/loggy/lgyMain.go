@@ -35,18 +35,22 @@ func Info(msg any, keyvals ...any) {
 func Infof(format string, args ...any) {
 	DefaultLogger.Infof(format, args...)
 }
-// func Warn(msg any, keyvals ...any) {
-// 	DefaultLogger.Warn(msg, keyvals...)
-// }
-// func Warnf(format string, args ...any) {
-// 	DefaultLogger.Warnf(format, args...)
-// }
-// func Error(msg any, keyvals ...any) {
-// 	DefaultLogger.Error(msg, keyvals...)
-// }
-// func Errorf(format string, args ...any) {
-// 	DefaultLogger.Errorf(format, args...)
-// }
+
+//	func Warn(msg any, keyvals ...any) {
+//		DefaultLogger.Warn(msg, keyvals...)
+//	}
+//
+//	func Warnf(format string, args ...any) {
+//		DefaultLogger.Warnf(format, args...)
+//	}
+//
+//	func Error(msg any, keyvals ...any) {
+//		DefaultLogger.Error(msg, keyvals...)
+//	}
+//
+//	func Errorf(format string, args ...any) {
+//		DefaultLogger.Errorf(format, args...)
+//	}
 func Fatal(msg any, keyvals ...any) {
 	DefaultLogger.Fatal(msg, keyvals...)
 }

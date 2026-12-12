@@ -465,7 +465,7 @@ func readPayloadTUIRows() []payloadTUIRow {
 			id:         status.ID,
 			name:       status.Name,
 			state:      status.State,
-			lastAction: status.LastAction,
+			lastAction: string(status.LastAction),
 			iteration:  status.Iteration,
 			logs:       append([]Log(nil), status.Logs...),
 		}

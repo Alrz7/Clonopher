@@ -20,6 +20,12 @@ func Main() error {
 	if err != nil {
 		return err
 	}
+
+	err = core.DefaultActions.LoadExistingActions(filepath.Join(config.Default.App.AppConfigDir))
+	if err != nil {
+		return err
+	}
+
 	err = core.ExistingCls.LoadExistingClassifiers(filepath.Join(config.Default.App.AppConfigDir, internal.ClsDirName))
 	if err != nil {
 		return err

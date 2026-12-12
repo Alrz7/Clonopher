@@ -1,11 +1,14 @@
 package providers
 
+import "clonopher/internal/loggy"
+
 type Provider struct {
-	Name        string   `koanf:"name"`
-	Url         string   `koanf:"url"`
-	Models      []string `koanf:"models"`
-	ApiKey      string   `koanf:"api_key,omitempty"`
-	ActiveModel string   `koanf:"active_model,omitempty"`
+	Name        string        `koanf:"name"`
+	Url         string        `koanf:"url"`
+	Models      []string      `koanf:"models"`
+	ApiKey      string        `koanf:"api_key,omitempty"`
+	ActiveModel string        `koanf:"active_model,omitempty"`
+	Retry       loggy.Retryer `koanf:"retry"`
 	// AdditionalHeaders map[string]string `koanf:"headers"`
 }
 type JevQaTypes string

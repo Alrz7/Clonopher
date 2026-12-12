@@ -56,16 +56,12 @@ func (r Retryer) Do[resp any](ctx context.Context, f func(context.Context) (resp
 		if !r.RetryableFunc(err) || attempt == attempts {
 			aperr, ok := errors.AsType[AppErr](err)
 			if !ok {
-				aperr = AppErr{
-					Message: fmt.Sprintf("- %v attempts failed", attempt),
-					Origin:  err,
-				}
-			} else {
-				aperr.Message += fmt.Sprintf("- %v attempts failed", attempt)
+				return res, err
 			}
-
-			lastErr = aperr
-			return res, lastErr
+			if attempt > 1 {
+				aperr.Message += fmt.Sprintf(" - %v attempts failed", attempt)
+			}
+			return res, aperr
 		}
 
 		timer := time.NewTimer(r.Delay)

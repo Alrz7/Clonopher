@@ -1,74 +1,41 @@
 package providers
 
 import (
-	"bytes"
 	"clonopher/internal/loggy"
 	"context"
 	"encoding/json"
-	"fmt"
-	"io"
-	"net/http"
 	"slices"
 )
 
 func (req *JevRequest) Send(ctx context.Context) (*JevResponse, error) {
-	err := DoesSupportModel(req.Provider.Url, req.Provider.Models, string(req.Model))
-	if err != nil {
+	if err := DoesSupportModel(req.Provider.Url, req.Provider.Models, req.Model); err != nil {
 		return nil, err
 	}
 
-	b, err := json.Marshal(req)
+	body, err := req.Provider.retry(ctx, func(ctx context.Context) ([]byte, error) {
+		return req.Provider.postJSON(ctx, req)
+	})
 	if err != nil {
 		return nil, err
-	}
-	httpReq, err := http.NewRequestWithContext(
-		ctx,
-		http.MethodPost,
-		req.Provider.Url,
-		bytes.NewReader(b),
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	httpReq.Header.Set("Content-Type", "application/json")
-	if req.Provider.ApiKey != "" {
-		httpReq.Header.Set("Authorization", req.Provider.ApiKey)
-	}
-
-	resp, err := http.DefaultClient.Do(httpReq)
-
-	if err != nil {
-		return nil, loggy.New(loggy.ErrNetworkConn, err)
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
-	}
-
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, loggy.Sayf("HTTP %d: %s\n", resp.StatusCode, body)
 	}
 
 	var out JevResponse
-
 	if err := json.Unmarshal(body, &out); err != nil {
-		return nil, err
+		return nil, loggy.New(loggy.ErrExternalApi, err)
 	}
 
 	if !out.IsValid() {
-		var retry struct {
+		var wrapped struct {
 			Result JevResponse `json:"result"`
 		}
-		if err := json.Unmarshal(body, &retry); err != nil {
-			return nil, err
+		if err := json.Unmarshal(body, &wrapped); err != nil {
+			return nil, loggy.New(loggy.ErrExternalApi, err)
 		}
-		out = retry.Result
+		out = wrapped.Result
 	}
+
 	if !out.IsValid() {
-		return nil, loggy.Sayf("jev Response was not valid, Response Body: <<%v>>", body)
+		return nil, loggy.New(loggy.ErrExternalApi, loggy.Sayf("jev response was not valid, body: <<%.300s>>", body))
 	}
 
 	return &out, nil
@@ -76,7 +43,8 @@ func (req *JevRequest) Send(ctx context.Context) (*JevResponse, error) {
 
 func DoesSupportModel(provider string, supportedModels []string, targetModel string) error {
 	if !slices.Contains(supportedModels, targetModel) {
-		return fmt.Errorf("provider [%v] does Not contain model [%v] inside config!", provider, targetModel)
+		return loggy.New(loggy.ErrInvalidInput,
+			loggy.Sayf("provider [%v] does not contain model [%v] inside config", provider, targetModel))
 	}
 	return nil
 }

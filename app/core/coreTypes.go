@@ -21,33 +21,42 @@ type Payload struct {
 	LlmProvider *providers.Provider
 	Options     *Options
 }
-type Classifier interface {
-	Apply(p *Payload, req *providers.JevRequest) error
-	Resolve(p *Payload, resp *providers.JevResponse) error
-}
+
 type ClsConfig struct {
-	Classifiers map[string]*CustomCls `yaml:"classifiers"`
+	Classifiers map[string]*Classifier `yaml:"classifiers"`
 }
 
 type releventCls []struct {
-	Cls   *CustomCls
+	Cls   *Classifier
 	Power float64
 }
 
-type CustomCls struct {
-	Name         string                  `yaml:"-"` // its the cls.title thats important, not the key/title inside map
-	Type         providers.JevQaTypes    `yaml:"type"`
-	Instructions string                  `yaml:"instructions"`
-	Brief        string                  `yaml:"brief"`
-	Criteria     map[string]CstmCriteria `yaml:"criteria"`
-	AddRoots     bool                    `yaml:"add_roots_to_Criteria"`
-	// Power        float64                 `yaml:"-"`
+type Classifier struct {
+	Name         string                   `yaml:"-" koanf:"-"` // its the cls.title thats important, not the key/title inside map
+	Type         providers.JevQaTypes     `yaml:"type" koanf:"type"`
+	Instructions string                   `yaml:"instructions" koanf:"instructions"`
+	Brief        string                   `yaml:"brief" koanf:"brief"`
+	Criteria     map[string]*CstmCriteria `yaml:"criteria" koanf:"criteria"`
+	// AddRoots     bool                    `yaml:"add_roots_to_Criteria" koanf:"add_roots_to_criteria"`
+	// Power        float64                 `yaml:"-" koanf:"-"`
+}
+
+type Action interface {
+	Run(p *Payload) (bool, error)
+	Body() *ActionBody
+}
+
+type ActionBody struct {
+	Name        string              `koanf:"name"`
+	Type        internal.ActionType `koanf:"type"`
+	Description string              `koanf:"description"`
+	Reserve     bool                `koanf:"reserve"`
 }
 
 type CstmCriteria struct {
-	// Key         string `yaml:"key"`
-	Description string `yaml:"description"`
-	Action      string `yaml:"action"`
+	Description string `yaml:"description" koanf:"description"`
+	ActionTitle string `yaml:"action" koanf:"action"`
+	Action      Action `yaml:"-" koanf:"-"`
 }
 
 type ObjectInfo struct {
@@ -60,8 +69,14 @@ type Options struct {
 }
 
 var ExistingCls = ClsConfig{
-	Classifiers: map[string]*CustomCls{},
+	Classifiers: map[string]*Classifier{},
 }
+
+type ActionDefinition struct {
+	Type   internal.ActionType `koanf:"type"`
+	Action internal.Envelope   `koanf:"action"`
+}
+type ActionConfig map[string]Action
 
 func New(c *config.Config, name, head string, assets []*burrow.Asset, desc, policy, runMode string) (*Payload, error) {
 	// need to do the validation here

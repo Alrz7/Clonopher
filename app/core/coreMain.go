@@ -1,7 +1,6 @@
 package core
 
 import (
-	"clonopher/app/config"
 	"clonopher/app/providers"
 	"clonopher/internal"
 	"clonopher/internal/loggy"
@@ -55,12 +54,13 @@ func (p *Payload) Serve() (string, error) {
 		}
 
 		p.SetState(PayloadStateModifying)
-		err = actions.Current.Run(p)
+
+		reserve, err := actions.Current.Run(p)
 		if err != nil {
 			return false, err
 		}
-		p.ShiftAction(actions.Current.Type())
-		return actions.Current.ReServe(), nil
+		p.ShiftAction(actions.Current.Body().Type)
+		return reserve, nil
 	}
 
 	reserve, err := run()
@@ -76,19 +76,13 @@ func (p *Payload) Serve() (string, error) {
 		}
 	}
 
-	err = p.Drop()
-	if err != nil {
-		p.SetState(PayloadStateFailed)
-		return "", err
-	}
-
 	p.SetState(PayloadStateCompleted)
 	return p.Dir.Path, nil
 }
 
 func (p *Payload) Classify(req *providers.JevRequest, classifiers *releventCls) (*Actions, error) {
 	actions := Actions{
-		PerType: make(map[string]float64),
+		PerType: make(map[internal.ActionType]float64),
 		All:     make(map[*Action]float64),
 	}
 
@@ -115,9 +109,7 @@ func (p *Payload) Classify(req *providers.JevRequest, classifiers *releventCls) 
 	defer cancel()
 
 	req.State = p.GetState()
-	resp, err := config.Default.JevProviders.Retryer.Do(sctx, func(ctx context.Context) (*providers.JevResponse, error) {
-		return req.Send(sctx)
-	})
+	resp, err := req.Send(sctx)
 	if err != nil {
 		return nil, err
 	}

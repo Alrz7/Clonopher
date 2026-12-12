@@ -30,7 +30,7 @@ import (
 // }
 
 func TestLoadExistingClss(t *testing.T) {
-	cnf := ClsConfig{Classifiers: map[string]*CustomCls{}}
+	cnf := ClsConfig{Classifiers: map[string]*Classifier{}}
 	appdir, err := internal.SetAppDir()
 	if err != nil {
 		t.Fatal(err)

@@ -12,9 +12,10 @@ import (
 )
 
 const (
-	ConfgDirName  = "clonopher"
-	ClsDirName    = "classifiers"
-	UploadDirName = "ClonopherUploads"
+	ConfgDirName   = "clonopher"
+	ClsDirName     = "classifiers"
+	ActionsDirName = "actions"
+	UploadDirName  = "ClonopherUploads"
 )
 
 func SetAppDir() (string, error) {
@@ -24,8 +25,9 @@ func SetAppDir() (string, error) {
 	}
 	configDir := filepath.Join(baseConfigDir, ConfgDirName)
 	clsDir := filepath.Join(configDir, ClsDirName)
+	ActionDir := filepath.Join(configDir, ActionsDirName)
 
-	for _, dir := range []string{configDir, clsDir} {
+	for _, dir := range []string{configDir, clsDir, ActionDir} {
 		if err := os.MkdirAll(dir, 0755); err != nil {
 			return "", err
 		}
