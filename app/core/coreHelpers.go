@@ -94,7 +94,7 @@ func (p *Payload) SelectRelevantClassifiers(c *ClsConfig) (*releventCls, error) 
 		sctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
 
-		resp, err := req.Send(sctx)
+		resp, err := req.ComparedSend(sctx)
 		if err != nil {
 			return nil, err
 		}

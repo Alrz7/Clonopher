@@ -5,6 +5,7 @@ type Envelope map[string]any
 const (
 	ConfigFileName = "clonopher.config.yaml"
 	HelperFileName = ".clonopher.yaml"
+	Destination    = "Destination"
 )
 
 const (

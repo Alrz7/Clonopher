@@ -17,8 +17,8 @@ func (api *ApiConfig) HandleGetPayloadStats(w http.ResponseWriter, r *http.Reque
 
 	core.StatsMu.RLock()
 	for id, stat := range core.Stats {
-		snpShot := *stat
 		stat.Mu.RLock()
+		snpShot := *stat
 		for _, st := range stat.Road {
 			snpShot.RoadStr = append(snpShot.RoadStr, st.Path)
 		}

@@ -41,18 +41,6 @@ type Classifier struct {
 	// Power        float64                 `yaml:"-" koanf:"-"`
 }
 
-type Action interface {
-	Run(p *Payload) (bool, error)
-	Body() *ActionBody
-}
-
-type ActionBody struct {
-	Name        string              `koanf:"name"`
-	Type        internal.ActionType `koanf:"type"`
-	Description string              `koanf:"description"`
-	Reserve     bool                `koanf:"reserve"`
-}
-
 type CstmCriteria struct {
 	Description string `yaml:"description" koanf:"description"`
 	ActionTitle string `yaml:"action" koanf:"action"`
@@ -64,7 +52,6 @@ type ObjectInfo struct {
 	Options     internal.Envelope `json:"options"`
 }
 type Options struct {
-	RunMode      string
 	ActionPolicy string
 }
 
@@ -72,6 +59,17 @@ var ExistingCls = ClsConfig{
 	Classifiers: map[string]*Classifier{},
 }
 
+type Action interface {
+	Run(p *Payload) (bool, error)
+	Body() *ActionBody
+}
+
+type ActionBody struct {
+	Name        string              `koanf:"name"`
+	Type        internal.ActionType `koanf:"type"`
+	Description string              `koanf:"description"`
+	Reserve     bool                `koanf:"reserve"`
+}
 type ActionDefinition struct {
 	Type   internal.ActionType `koanf:"type"`
 	Action internal.Envelope   `koanf:"action"`
@@ -113,21 +111,9 @@ func New(c *config.Config, name, head string, assets []*burrow.Asset, desc, poli
 		LlmProvider: defLlmProvider,
 		Options: &Options{
 			ActionPolicy: policy,
-			RunMode:      runMode,
 		},
 	}
 	Stats.AddNew(id, name, dir)
 
 	return &Payload, nil
-}
-
-func (p *Payload) NewRequest() *providers.JevRequest {
-	state := p.GetState()
-	req := providers.JevRequest{
-		Provider:  p.JevProvider,
-		State:     state,
-		Questions: map[string]providers.JevQuestion{},
-		Model:     p.JevProvider.ActiveModel,
-	}
-	return &req
 }

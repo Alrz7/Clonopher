@@ -35,6 +35,12 @@ func TestLoadExistingClss(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Custom classifiers may reference custom actions; the app loads actions
+	// first too.
+	err = DefaultActions.LoadExistingActions(appdir)
+	if err != nil {
+		t.Fatal(err)
+	}
 	err = cnf.LoadExistingClassifiers(filepath.Join(appdir, internal.ClsDirName))
 	if err != nil {
 		t.Fatal(err)

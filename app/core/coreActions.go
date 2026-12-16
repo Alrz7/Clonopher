@@ -1,9 +1,17 @@
 package core
 
 import (
+	"clonopher/app/burrow"
+	"clonopher/app/providers"
 	"clonopher/internal"
+	"clonopher/internal/helpers"
 	"clonopher/internal/loggy"
+	"context"
+	"maps"
 	"path/filepath"
+	"slices"
+	"strings"
+	"time"
 )
 
 // ----- Move -----
@@ -15,7 +23,8 @@ var DefActMove = ActionBody{
 }
 
 type ActMove struct {
-	ActionBody ActionBody `koanf:",squash" mapstructure:",squash"`
+	ActionBody   ActionBody `koanf:",squash" mapstructure:",squash"`
+	Instructions string     `koanf:"instructions" mapstructure:"instructions"`
 }
 
 func (a ActMove) Body() *ActionBody {
@@ -23,23 +32,76 @@ func (a ActMove) Body() *ActionBody {
 }
 
 func (a ActMove) Run(p *Payload) (reserve bool, err error) {
+	req := providers.JevRequest{
+		State:     p.GetState(),
+		Provider:  p.JevProvider,
+		Questions: map[string]providers.JevQuestion{},
+		Model:     p.JevProvider.ActiveModel,
+	}
 
-	// this Action should be reWritten Synced by the new Acrchitecture!
-	// it should choose the Destination by itself!
+	var q = providers.JevQuestion{
+		Type:         providers.JevQAChoice,
+		Instructions: a.Instructions,
+		Criteria:     a.GetCriteria(p),
+	}
+	req.Questions[internal.Destination] = q
 
-	// p.Dir.Mu.RLock()
-	// defer p.Dir.Mu.RUnlock()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	resp, err := req.ComparedSend(ctx)
+	if err != nil {
+		return false, err
+	}
 
-	// options := slices.Collect(maps.Keys(p.Dir.Children))
-	// slices.Sort(options)
-	// loggy.AddNewf(loggy.PdLInfo, "options: %v", strings.Join(options, ","))
+	answer := resp.Answers[internal.Destination]
+	choice := answer.Choice
 
-	// dstName := filepath.Base(a.Dst.Path)
-	// loggy.AddNewf(loggy.PdLInfo, "moving to --> %v", dstName)
-
-	// p.SetNext(a.Dst)
-	// return a.ActionBody.Reserve, nil
+	destination, exists := p.Dir.Children[choice]
+	if exists {
+		return a.Move(p, destination)
+	}
+	// right now, we run ActUncertain when we rach no valid destination, for future updates this part is going to
+	// choose other options like retrying or using llms to make a choise.
+	p.ShiftNewWarnf("None of the Options were chosen, choice:%v", choice)
+	actUncertaim := DefaultActions[string(internal.ActUncertain)]
+	if actUncertaim != nil {
+		return actUncertaim.Run(p)
+	}
 	return false, nil
+}
+
+func (a ActMove) Move(p *Payload, dst *burrow.Directory) (reserve bool, err error) {
+	p.Dir.Mu.RLock()
+	defer p.Dir.Mu.RUnlock()
+
+	options := slices.Collect(maps.Keys(p.Dir.Children))
+	slices.Sort(options)
+	p.ShiftNewInfof("[options: %v]", strings.Join(options, ","))
+
+	dstName := filepath.Base(dst.Path)
+	p.ShiftNewInfof("[moving to: %v]", dstName)
+
+	p.SetNext(dst)
+	return a.ActionBody.Reserve, nil
+}
+
+func (a ActMove) GetCriteria(p *Payload) map[string]string {
+	criteria := make(map[string]string)
+	p.Dir.Mu.RLock()
+
+	for rootName, root := range p.Dir.Children {
+		infoOptions := helpers.InfoOptions{
+			&helpers.InfoOption{Info: `name: %v`, Options: []any{rootName}},
+			&helpers.InfoOption{Info: `path: %v`, Options: []any{root.Path}},
+			&helpers.InfoOption{Info: `info: %v`, Options: []any{root.Info.Render()}},
+			&helpers.InfoOption{Info: `files existing here: %v`, Options: []any{root.Files}},
+		}
+		info := infoOptions.ConcatIfExists()
+		criteria[rootName] = info
+	}
+	p.Dir.Mu.RUnlock()
+	criteria[providers.AnchorKey] = providers.AnchorInfo
+	return criteria
 }
 
 // ----- Undefined ------

@@ -3,9 +3,7 @@ package core
 import (
 	"clonopher/app/providers"
 	"clonopher/internal"
-	"clonopher/internal/loggy"
 	"context"
-	"encoding/json"
 	"time"
 )
 
@@ -35,7 +33,11 @@ func (p *Payload) Serve() (string, error) {
 			p.Dir.Mu.RUnlock()
 		}
 
-		req := p.NewRequest()
+		req := providers.JevRequest{
+			Provider:  p.JevProvider,
+			Questions: map[string]providers.JevQuestion{},
+			Model:     p.JevProvider.ActiveModel,
+		}
 
 		var err error
 		if releventClassifiers == nil {
@@ -48,7 +50,7 @@ func (p *Payload) Serve() (string, error) {
 		}
 
 		p.SetState(PayloadStateClassifying)
-		actions, err := p.Classify(req, releventClassifiers)
+		actions, err := p.Classify(&req, releventClassifiers)
 		if err != nil || actions == nil {
 			return false, err
 		}
@@ -93,23 +95,11 @@ func (p *Payload) Classify(req *providers.JevRequest, classifiers *releventCls) 
 		}
 	}
 
-	if p.Options.RunMode == internal.DryRunMode {
-		b, err := json.MarshalIndent(req, "", "\t")
-		if err != nil {
-			loggy.Fatal(err)
-		}
-		loggy.Info(string(b))
-		return nil, nil
-	}
-
-	// b, _ := json.MarshalIndent(req, "", "\t")
-	// loggy.Info(string(b))
-
 	sctx, cancel := context.WithTimeout(context.Background(), 600*time.Second)
 	defer cancel()
 
 	req.State = p.GetState()
-	resp, err := req.Send(sctx)
+	resp, err := req.ComparedSend(sctx)
 	if err != nil {
 		return nil, err
 	}

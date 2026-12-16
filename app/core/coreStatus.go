@@ -40,7 +40,9 @@ type PayloadStatus struct {
 	Iteration  int                   `json:"iteration"`
 	LastAction internal.ActionType   `json:"lastAction"`
 	Actions    []internal.ActionType `json:"actions"`
-	Logs       []Log
+	Logs       []Log                 `json:"logs"`
+	StartedAt  time.Time             `json:"startedAt"`
+	UpdatedAt  time.Time             `json:"updatedAt"`
 
 	//api-spec-paramters
 	Path    string   `json:"path"`
@@ -54,6 +56,7 @@ func (p *Payload) ShiftDir(dir *burrow.Directory) {
 
 	pStat.Road = append(pStat.Road, p.Dir)
 	pStat.Directory = dir
+	pStat.UpdatedAt = time.Now()
 }
 
 func (p *Payload) ShiftAction(action internal.ActionType) {
@@ -63,6 +66,7 @@ func (p *Payload) ShiftAction(action internal.ActionType) {
 
 	pStat.Actions = append(pStat.Actions, action)
 	pStat.LastAction = action
+	pStat.UpdatedAt = time.Now()
 }
 
 func (p *Payload) SetState(state PayloadState) {
@@ -71,6 +75,7 @@ func (p *Payload) SetState(state PayloadState) {
 	defer pStat.Mu.Unlock()
 
 	pStat.State = state
+	pStat.UpdatedAt = time.Now()
 }
 
 func (p *Payload) AddIteration() {
@@ -135,12 +140,15 @@ var Stats = Stdb{}
 var StatsMu = sync.RWMutex{}
 
 func (db *Stdb) AddNew(id, name string, dir *burrow.Directory) {
+	now := time.Now()
 	status := &PayloadStatus{
 		Mu:        &sync.RWMutex{},
 		ID:        id,
 		Name:      name,
 		State:     PayloadStateQueued,
 		Directory: dir,
+		StartedAt: now,
+		UpdatedAt: now,
 	}
 
 	StatsMu.Lock()

@@ -9,6 +9,8 @@ type Provider struct {
 	ApiKey      string        `koanf:"api_key,omitempty"`
 	ActiveModel string        `koanf:"active_model,omitempty"`
 	Retry       loggy.Retryer `koanf:"retry"`
+	QaLimit     int           `koanf:"question_limit"`
+	CrtLimit    int           `koanf:"criteria_limit"`
 	// AdditionalHeaders map[string]string `koanf:"headers"`
 }
 type JevQaTypes string
