@@ -6,14 +6,13 @@ import (
 	"clonopher/internal/loggy"
 	"path/filepath"
 	"sync"
-	"sync/atomic"
 	"time"
 )
 
 type Directory struct {
 	Mu       *sync.RWMutex         `yaml:"-"`
-	Explored atomic.Bool           `yaml:"-"`
 	Submited bool                  `yaml:"-"`
+	Explored bool                  `yaml:"-"`
 	Path     string                `yaml:"path"`
 	Children map[string]*Directory `yaml:"children"`
 	Files    []string              `yaml:"existingFiles"`

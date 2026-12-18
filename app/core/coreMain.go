@@ -13,7 +13,13 @@ func (p *Payload) Serve() (string, error) {
 	run := func() (bool, error) {
 		p.AddIteration()
 
-		if !p.Dir.Explored.Load() {
+		var submitted, explored bool
+		p.Dir.Mu.RLock()
+		submitted = p.Dir.Submited
+		explored = p.Dir.Explored
+		p.Dir.Mu.RUnlock()
+
+		if submitted && !explored {
 			p.SetState(PayloadStateExploring)
 			err := p.Dir.Explore()
 			if err != nil {

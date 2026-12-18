@@ -9,7 +9,7 @@ import (
 func (s *Directory) Explore() error {
 	s.Mu.Lock()
 	defer s.Mu.Unlock()
-	if s.Explored.Load() {
+	if s.Explored {
 		return nil
 	}
 
@@ -45,7 +45,7 @@ func (s *Directory) Explore() error {
 	if err != nil {
 		return err
 	}
-	s.Explored.Store(true)
+	s.Explored = true
 	s.Submited = true
 	return nil
 }
@@ -57,7 +57,11 @@ depth < 0  --> explores till end (every sub-Directories)
 */
 func (d *Directory) ExploreGlobal(depth int) error {
 	exploreIfNot := func() error {
-		if !d.Explored.Load() {
+		d.Mu.RLock()
+		explored := d.Explored
+		d.Mu.RUnlock()
+
+		if !explored {
 			err := d.Explore()
 			if err != nil {
 				return err
