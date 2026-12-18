@@ -183,5 +183,9 @@ func (p *Payload) SubmitDestination() error {
 			return err
 		}
 	}
+	err := p.Dir.Submit()
+	if err != nil {
+		return err
+	}
 	return nil
 }

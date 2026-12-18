@@ -75,3 +75,36 @@ func TestAssetCopyHereUsesBaseName(t *testing.T) {
 		t.Fatalf("file was not copied under its base name: %v", err)
 	}
 }
+
+// The staging file is trashed after a successful commit, so a commit must
+// either write a copy and leave staging intact (Copy) or consume it (Move).
+// A policy that never commits must never reach the cleanup.
+func TestCommitLeavesNoWayToLoseTheOnlyCopy(t *testing.T) {
+	base := t.TempDir()
+	stage := filepath.Join(base, "ClonopherUploads")
+	if err := os.MkdirAll(stage, 0755); err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(stage, "doc.md")
+	if err := os.WriteFile(src, []byte("payload"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	dst := New(filepath.Join(base, "Dest"))
+	if err := (Assets{{Src: src}}).CopyAll(dst); err != nil {
+		t.Fatalf("CopyAll: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dst.Path, "doc.md")); err != nil {
+		t.Fatalf("destination copy missing: %v", err)
+	}
+	if _, err := os.Stat(src); err != nil {
+		t.Fatalf("CopyAll must leave the staging file for the cleanup step: %v", err)
+	}
+
+	if err := (Assets{{Src: src}}).MoveAll(dst); err != nil {
+		t.Fatalf("MoveAll: %v", err)
+	}
+	if _, err := os.Stat(src); !os.IsNotExist(err) {
+		t.Fatal("MoveAll must consume the staging file")
+	}
+}

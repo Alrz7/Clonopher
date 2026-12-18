@@ -477,6 +477,97 @@
   cursor: wait;
 }
 
+.pc-policy {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.pc-policy-trigger {
+  display: inline-flex;
+  min-height: 1.875rem;
+  align-items: center;
+  gap: 0.3125rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--pc-border);
+  border-radius: 0.375rem;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+  font-size: 0.6875rem;
+}
+
+.pc-policy-trigger:hover:not(:disabled),
+.pc-policy-trigger[aria-expanded="true"] {
+  color: var(--text);
+  background: #292a32;
+}
+
+.pc-policy-trigger:disabled {
+  opacity: 0.45;
+  cursor: wait;
+}
+
+.pc-policy-trigger svg {
+  transition: transform 140ms ease;
+}
+
+.pc-policy-trigger svg.is-open {
+  transform: rotate(180deg);
+}
+
+.pc-policy-menu {
+  position: absolute;
+  bottom: calc(100% + 0.375rem);
+  left: 0;
+  z-index: 20;
+  display: flex;
+  width: 15rem;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.3125rem;
+  border: 1px solid var(--pc-border);
+  border-radius: 0.5rem;
+  background: #1f2026;
+  box-shadow: 0 0.75rem 2rem rgba(0, 0, 0, 0.35);
+}
+
+.pc-policy-menu button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1875rem;
+  padding: 0.4375rem 0.5rem;
+  border: 0;
+  border-radius: 0.375rem;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.pc-policy-menu button:hover,
+.pc-policy-menu button.is-active {
+  color: var(--text);
+  background: #2a2b33;
+}
+
+.pc-policy-option-label {
+  display: inline-flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 560;
+}
+
+.pc-policy-option-hint {
+  color: var(--subtle);
+  font-size: 0.625rem;
+  line-height: 1.4;
+}
+
 .pc-composer-hint {
   min-width: 0;
   overflow: hidden;
@@ -703,6 +794,14 @@
 
   .pc-text-footer .pc-submit-text {
     margin-left: auto;
+  }
+
+  .pc-composer-actions {
+    flex-wrap: wrap;
+  }
+
+  .pc-policy-menu {
+    width: min(15rem, calc(100vw - 3rem));
   }
 }
 

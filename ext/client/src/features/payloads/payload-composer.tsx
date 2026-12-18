@@ -9,6 +9,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   Check,
+  ChevronDown,
   FileText,
   LoaderCircle,
   Paperclip,
@@ -195,6 +196,104 @@ function DestinationPicker({
   );
 }
 
+type ActionPolicy = "move" | "copy" | "notify";
+
+const ACTION_POLICIES: {
+  value: ActionPolicy;
+  label: string;
+  hint: string;
+}[] = [
+  {
+    value: "move",
+    label: "Move",
+    hint: "Relocate the file into the chosen directory.",
+  },
+  {
+    value: "copy",
+    label: "Copy",
+    hint: "Keep the original and write a copy into the directory.",
+  },
+  {
+    value: "notify",
+    label: "Notify only",
+    hint: "Decide the destination and stop; leave the file untouched.",
+  },
+];
+
+function ActionPolicyMenu({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: ActionPolicy;
+  disabled: boolean;
+  onChange: (policy: ActionPolicy) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const onPointerDown = (event: MouseEvent) => {
+      if (!wrapRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  const current = ACTION_POLICIES.find((item) => item.value === value);
+
+  return (
+    <div className="pc-policy" ref={wrapRef}>
+      <button
+        type="button"
+        className="pc-policy-trigger"
+        onClick={() => setOpen((wasOpen) => !wasOpen)}
+        disabled={disabled}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title={current?.hint}
+      >
+        <span className="pc-policy-label">{current?.label ?? "Action"}</span>
+        <ChevronDown size={14} className={open ? "is-open" : ""} />
+      </button>
+
+      {open && (
+        <div className="pc-policy-menu" role="menu">
+          {ACTION_POLICIES.map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              role="menuitemradio"
+              aria-checked={item.value === value}
+              className={item.value === value ? "is-active" : ""}
+              onClick={() => {
+                onChange(item.value);
+                setOpen(false);
+              }}
+            >
+              <span className="pc-policy-option-label">
+                {item.label}
+                {item.value === value && <Check size={13} />}
+              </span>
+              <span className="pc-policy-option-hint">{item.hint}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -228,6 +327,7 @@ export function PayloadComposerPage() {
   const [textContent, setTextContent] = useState("");
 
   const [uploadQueue, setUploadQueue] = useState<UploadItem[]>([]);
+  const [actionPolicy, setActionPolicy] = useState<ActionPolicy>("move");
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -341,6 +441,7 @@ export function PayloadComposerPage() {
           stagings: assets.map((asset) => asset.id),
           destination,
           description: fileDescription.trim(),
+          actionPolicy,
         }),
       });
       setNotice({
@@ -608,6 +709,11 @@ export function PayloadComposerPage() {
                 >
                   <Paperclip size={16} /> <span>Add files</span>
                 </button>
+                <ActionPolicyMenu
+                  value={actionPolicy}
+                  disabled={submitting}
+                  onChange={setActionPolicy}
+                />
                 <span className="pc-composer-hint">
                   {assets.length} asset{assets.length === 1 ? "" : "s"} · one
                   payload

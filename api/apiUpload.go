@@ -64,10 +64,15 @@ func (api *ApiConfig) HandleProcessFiles(w http.ResponseWriter, r *http.Request)
 		SetFallbackName(assets, &entry.Name)
 	}
 
-	var submit bool = false
-	var commit func(dst *burrow.Directory) error = nil
+	policy := entry.ActionPolicy
+	if policy == "" {
+		policy = config.Default.App.ActionPolicy
+	}
 
-	switch entry.ActionPolicy {
+	var submit bool
+	var commit func(dst *burrow.Directory) error
+
+	switch policy {
 	case internal.PlcCopy:
 		submit = true
 		commit = assets.CopyAll
@@ -76,6 +81,9 @@ func (api *ApiConfig) HandleProcessFiles(w http.ResponseWriter, r *http.Request)
 		commit = assets.MoveAll
 	case internal.PlcNotify:
 		submit = true
+	default:
+		api.badRequestResponse(w, r, loggy.Sayf("unknown action policy %q, expected copy, move or notify", policy))
+		return
 	}
 
 	payload, err := core.New(&config.Default, entry.Name, finalDstRoot, assets, entry.Description, submit, commit)
@@ -98,13 +106,15 @@ func (api *ApiConfig) HandleProcessFiles(w http.ResponseWriter, r *http.Request)
 		if err != nil {
 			payload.ShiftError(err)
 			return
-		} else {
-			assets.SetAsDone()
-			err := burrow.GlobalStagings.DeleteByGroup(assets)
-			if err != nil {
-				payload.ShiftError(err)
-				return
-			}
+		}
+		if commit == nil {
+			// notify only decides a destination; the staged file is left for
+			// the user instead of being trashed with nothing written.
+			return
+		}
+		assets.SetAsDone()
+		if err := burrow.GlobalStagings.DeleteByGroup(assets); err != nil {
+			payload.ShiftError(err)
 		}
 	}()
 }
