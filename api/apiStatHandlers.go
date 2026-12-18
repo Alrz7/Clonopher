@@ -13,22 +13,23 @@ import (
 func (api *ApiConfig) HandleGetPayloadStats(w http.ResponseWriter, r *http.Request) {
 	res := internal.Envelope{}
 
-	snapShot := map[string]core.PayloadStatus{}
+	snapShot := map[string]core.Status{}
 
-	core.StatsMu.RLock()
-	for id, stat := range core.Stats {
-		stat.Mu.RLock()
-		snpShot := *stat
-		for _, st := range stat.Road {
-			snpShot.RoadStr = append(snpShot.RoadStr, st.Path)
+	core.PDB.Mu.RLock()
+	for id, payload := range core.PDB.All {
+		payload.Status.Mu.RLock()
+		status := *payload.Status
+		payload.Status.Mu.RUnlock()
+
+		for _, st := range status.Road {
+			status.RoadStr = append(status.RoadStr, st.Path)
 		}
-		snpShot.Path = stat.Directory.Path
-		snpShot.Directory = nil
-		snpShot.Road = nil
-		stat.Mu.RUnlock()
-		snapShot[id] = snpShot
+		status.Path = status.Directory.Path
+		status.Directory = nil
+		status.Road = nil
+		snapShot[id] = status
 	}
-	core.StatsMu.RUnlock()
+	core.PDB.Mu.RUnlock()
 
 	res["payloads"] = snapShot
 

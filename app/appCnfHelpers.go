@@ -102,7 +102,7 @@ func ParseSources(sources, infos, root, actionPolicy string) ([]*core.Payload, e
 			name = string(nameRunes[:35]) + "..."
 		}
 
-		var assets []*burrow.Asset
+		var assets burrow.Assets
 		for _, src := range srcs {
 			asset := burrow.Asset{
 				Mu:       &sync.RWMutex{},
@@ -114,14 +114,28 @@ func ParseSources(sources, infos, root, actionPolicy string) ([]*core.Payload, e
 			assets = append(assets, &asset)
 		}
 
+		var submit bool = false
+		var commit func(dst *burrow.Directory) error = nil
+
+		switch actionPolicy {
+		case internal.PlcCopy:
+			submit = true
+			commit = assets.CopyAll
+		case internal.PlcMove:
+			submit = true
+			commit = assets.MoveAll
+		case internal.PlcNotify:
+			submit = true
+		}
+
 		p, err := core.New(
 			&config.Default,
 			name,
 			root,
 			assets,
 			desc,
-			actionPolicy,
-			internal.CliMode,
+			submit,
+			commit,
 		)
 		if err != nil {
 			return nil, err

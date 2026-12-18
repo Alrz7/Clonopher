@@ -3,10 +3,10 @@ package core
 import (
 	"clonopher/app/burrow"
 	"clonopher/app/providers"
-	"clonopher/internal"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 )
 
@@ -33,8 +33,8 @@ func fakeJevChoice(t *testing.T, choice string) *httptest.Server {
 	}))
 }
 
-// newTestPayload builds a payload with two child directories and a registered
-// status, without touching the filesystem.
+// newTestPayload builds a payload with two child directories, without touching
+// the filesystem.
 func newTestPayload(t *testing.T, srvURL string) *Payload {
 	t.Helper()
 
@@ -42,12 +42,7 @@ func newTestPayload(t *testing.T, srvURL string) *Payload {
 	dir.Children["Samsung"] = burrow.New("/tmp/testmove/Samsung")
 	dir.Children["Golang"] = burrow.New("/tmp/testmove/Golang")
 
-	id := "test-payload-" + t.Name()
-	Stats.AddNew(id, "test.txt", dir)
-
 	p := &Payload{
-		Id:     id,
-		Name:   "test.txt",
 		Dir:    dir,
 		Info:   &ObjectInfo{Description: "a test payload"},
 		Assets: nil,
@@ -59,7 +54,7 @@ func newTestPayload(t *testing.T, srvURL string) *Payload {
 			QaLimit:     10,
 		},
 		LlmProvider: &providers.Provider{},
-		Options:     &Options{ActionPolicy: internal.PlcNone},
+		Status:      &Status{Mu: &sync.RWMutex{}, Id: "test-payload-" + t.Name(), Name: "test.txt"},
 	}
 	return p
 }

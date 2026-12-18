@@ -24,6 +24,7 @@ func (s *Directory) Explore() error {
 			}
 			if path != s.Path {
 				root := New(path)
+				root.Submited = true
 				err = root.ReadHelperFile()
 				if err != nil {
 					return err
@@ -45,6 +46,7 @@ func (s *Directory) Explore() error {
 		return err
 	}
 	s.Explored.Store(true)
+	s.Submited = true
 	return nil
 }
 

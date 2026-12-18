@@ -6,20 +6,38 @@ import (
 	"clonopher/app/providers"
 	"clonopher/internal"
 	"crypto/rand"
+	"sync"
+	"time"
 )
 
 // payload is a high value load that is carried by a worker;
 // each one has its own file, bin, desctiption, etc...
 type Payload struct {
-	Id          string
-	Name        string
 	Assets      burrow.Assets
 	Head        string
 	Dir         *burrow.Directory
 	Info        *ObjectInfo
 	JevProvider *providers.Provider
 	LlmProvider *providers.Provider
-	Options     *Options
+	Submit      bool
+	Commit      func(dst *burrow.Directory) error
+	Status      *Status
+}
+
+type Payloads struct {
+	Mu  *sync.RWMutex
+	All map[string]*Payload
+}
+
+var PDB = Payloads{
+	Mu:  &sync.RWMutex{},
+	All: map[string]*Payload{},
+}
+
+func (db *Payloads) Insert(p *Payload) {
+	db.Mu.Lock()
+	defer db.Mu.Unlock()
+	db.All[p.Status.Id] = p
 }
 
 type ClsConfig struct {
@@ -76,7 +94,7 @@ type ActionDefinition struct {
 }
 type ActionConfig map[string]Action
 
-func New(c *config.Config, name, head string, assets []*burrow.Asset, desc, policy, runMode string) (*Payload, error) {
+func New(c *config.Config, name, head string, assets []*burrow.Asset, desc string, submit bool, commit func(dst *burrow.Directory) error) (*Payload, error) {
 	// need to do the validation here
 	dir, ok := burrow.GetFromGlobals(head)
 	if !ok {
@@ -98,10 +116,19 @@ func New(c *config.Config, name, head string, assets []*burrow.Asset, desc, poli
 		return nil, err
 	}
 
+	now := time.Now()
+	status := Status{
+		Mu:        &sync.RWMutex{},
+		Id:        id,
+		Name:      name,
+		State:     PayloadStateQueued,
+		Directory: dir,
+		StartedAt: now,
+		UpdatedAt: now,
+	}
+
 	Payload := Payload{
-		Id:     id,
 		Head:   head,
-		Name:   name,
 		Assets: assets,
 		Info: &ObjectInfo{
 			Description: desc,
@@ -109,11 +136,12 @@ func New(c *config.Config, name, head string, assets []*burrow.Asset, desc, poli
 		Dir:         dir,
 		JevProvider: defJevProvider,
 		LlmProvider: defLlmProvider,
-		Options: &Options{
-			ActionPolicy: policy,
-		},
+		Status:      &status,
+		Submit:      submit,
+		Commit:      commit,
 	}
-	Stats.AddNew(id, name, dir)
+	PDB.Insert(&Payload)
+	// Stats.AddNew(id, name, dir)
 
 	return &Payload, nil
 }

@@ -186,11 +186,25 @@ func (a ActStay) Body() *ActionBody {
 	return &a.ActionBody
 }
 
-func (a ActStay) Run(p *Payload) (reserve bool, err error) {
-	if err = p.Drop(); err != nil {
-		p.SetState(PayloadStateFailed)
-		return false, err
+func (a ActStay) Run(p *Payload) (bool, error) {
+	if p.Submit {
+		p.SetState(PayloadStateSubmiting)
+		err := p.SubmitDestination()
+		if err != nil {
+			p.SetState(PayloadStateFailed)
+			return false, err
+		}
+
+		if p.Commit != nil {
+			p.SetState(PayloadStateCommiting)
+			err = p.Commit(p.Dir)
+			if err != nil {
+				p.SetState(PayloadStateFailed)
+				return false, err
+			}
+		}
 	}
+
 	p.ShiftNewInfof("Session Complete! Final destination: %v", p.Dir.Path)
 	return a.ActionBody.Reserve, nil
 }
@@ -239,27 +253,27 @@ func (a *Actions) GetWinningAction() {
 	}
 }
 
-func (p *Payload) Drop() error {
-	for _, asset := range p.Assets {
-		switch p.Options.ActionPolicy {
-		case internal.PlcCopy:
-			finalPath, err := p.Dir.SubmitCopyFileHere(asset.Src)
-			if err != nil {
-				return err
-			}
-			p.ShiftNewInfof("Lets Copy it here: %v", finalPath)
-		case internal.PlcMove:
-			finalPath, err := p.Dir.SubmitDropFileHere(asset.Src)
-			if err != nil {
-				return err
-			}
-			p.ShiftNewInfof("Lets Move it here: %v", finalPath)
-		case internal.PlcNone:
-			return nil
-		default:
-			finalPath := filepath.Join(p.Dir.Path, filepath.Base(asset.Src))
-			p.ShiftNewInfof("final state: %v", finalPath)
-		}
-	}
-	return nil
-}
+// func (p *Payload) Drop() error {
+// 	for _, asset := range p.Assets {
+// 		switch p.Options.ActionPolicy {
+// 		case internal.PlcCopy:
+// 			finalPath, err := p.Dir.SubmitCopyFileHere(asset.Src)
+// 			if err != nil {
+// 				return err
+// 			}
+// 			p.ShiftNewInfof("Lets Copy it here: %v", finalPath)
+// 		case internal.PlcMove:
+// 			finalPath, err := p.Dir.SubmitDropFileHere(asset.Src)
+// 			if err != nil {
+// 				return err
+// 			}
+// 			p.ShiftNewInfof("Lets Move it here: %v", finalPath)
+// 		case internal.PlcNone:
+// 			return nil
+// 		default:
+// 			finalPath := filepath.Join(p.Dir.Path, filepath.Base(asset.Src))
+// 			p.ShiftNewInfof("final state: %v", finalPath)
+// 		}
+// 	}
+// 	return nil
+// }

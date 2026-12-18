@@ -141,14 +141,12 @@ func (p *Payload) SelectRelevantClassifiers(c *ClsConfig) (*releventCls, error) 
 
 func (p *Payload) GetState() string {
 	p.Dir.Mu.RLock()
-	p.Dir.InfMu.RLock()
 	defer func() {
 		p.Dir.Mu.RUnlock()
-		p.Dir.InfMu.RUnlock()
 	}()
 
 	infoOptions := helpers.InfoOptions{
-		&helpers.InfoOption{Info: `Current directory %v Target file: %v`, Options: []any{p.Dir.Path, p.Name}},
+		&helpers.InfoOption{Info: `Current directory %v Target file: %v`, Options: []any{p.Dir.Path, p.Status.Name}},
 
 		&helpers.InfoOption{Info: `File Info: %v`, Options: []any{p.Info.Render()}},
 
@@ -176,4 +174,14 @@ func (p *Payload) LogRelevents(r *releventCls) {
 		return
 	}
 	p.ShiftNewInfo(res)
+}
+
+func (p *Payload) SubmitDestination() error {
+	for _, node := range p.Status.Road {
+		err := node.Submit()
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }

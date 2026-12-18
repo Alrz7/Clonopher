@@ -69,7 +69,7 @@ func (p *Payload) NewDirectoryWithInfo() error {
 	oldPath := p.Dir.Path
 	loggy.AddNewf(loggy.PdLInfo, "generating Info...")
 	feed := helpers.InfoOptions{
-		&helpers.InfoOption{Info: `file-name: %v`, Options: []any{p.Name}},
+		&helpers.InfoOption{Info: `file-name: %v`, Options: []any{p.Status.Name}},
 		&helpers.InfoOption{Info: `file-info: %v`, Options: []any{p.Info.Render()}},
 		&helpers.InfoOption{Info: `parentDir-path: %v`, Options: []any{p.Dir.Path}},
 		&helpers.InfoOption{Info: `sub-dirs: %v`, Options: []any{slices.Collect(maps.Keys(p.Dir.Children))}},
@@ -157,11 +157,8 @@ Return JSON only. Do not include Markdown, headings, or explanations.`
 	newDirectory := burrow.New(newPath)
 
 	newDirectory.SetInfo(&burrow.DirInfo{Path: newDirectory.Path, CreatedAt: time.Now(), UpdatedAt: time.Now(), Brief: respContent.Brief, Creator: &burrow.InfoProvider{Provider: p.LlmProvider.Name, Model: req.Model}})
-	loggy.AddNewf(loggy.PdLInfo, "Info generated! for %v <%v...>", p.Name, respContent.Brief)
-	err = newDirectory.WriteNewHelperFile(newDirectory.Info)
-	if err != nil {
-		return err
-	}
+	loggy.AddNewf(loggy.PdLInfo, "Info generated! for %v <%v...>", p.Status.Name, respContent.Brief)
+
 	p.Dir.AddRoot(respContent.Name, newDirectory)
 
 	p.SetNext(newDirectory)

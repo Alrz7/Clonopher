@@ -18,10 +18,11 @@ import (
 
 func (api *ApiConfig) HandleProcessFiles(w http.ResponseWriter, r *http.Request) {
 	var entry struct {
-		Name        string   `json:"name"`
-		Stagings    []string `json:"stagings"` // this is gonna give us the ID for each StagedFile
-		Destination string   `json:"destination"`
-		Description string   `json:"description"`
+		Name         string   `json:"name"`
+		Stagings     []string `json:"stagings"` // this is gonna give us the ID for each StagedFile
+		Destination  string   `json:"destination"`
+		Description  string   `json:"description"`
+		ActionPolicy string   `json:"actionPolicy"`
 	}
 	err := api.readJson(w, r, &entry)
 	if err != nil {
@@ -63,7 +64,21 @@ func (api *ApiConfig) HandleProcessFiles(w http.ResponseWriter, r *http.Request)
 		SetFallbackName(assets, &entry.Name)
 	}
 
-	payload, err := core.New(&config.Default, entry.Name, finalDstRoot, assets, entry.Description, internal.PlcNone, internal.ApiMode)
+	var submit bool = false
+	var commit func(dst *burrow.Directory) error = nil
+
+	switch entry.ActionPolicy {
+	case internal.PlcCopy:
+		submit = true
+		commit = assets.CopyAll
+	case internal.PlcMove:
+		submit = true
+		commit = assets.MoveAll
+	case internal.PlcNotify:
+		submit = true
+	}
+
+	payload, err := core.New(&config.Default, entry.Name, finalDstRoot, assets, entry.Description, submit, commit)
 	if err != nil {
 		api.serverErrorResponse(w, r, err)
 		return
@@ -113,7 +128,12 @@ func (api *ApiConfig) HandleProcessTextFile(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	payload, err := core.New(&config.Default, entry.FileName, entry.Head, []*burrow.Asset{}, entry.Description, internal.PlcNone, internal.ApiMode)
+	commit := func(dst *burrow.Directory) error {
+		finalPath := filepath.Join(dst.Path, entry.FileName)
+		return os.WriteFile(finalPath, []byte(entry.Content), 0644)
+	}
+
+	payload, err := core.New(&config.Default, entry.FileName, entry.Head, []*burrow.Asset{}, entry.Description, true, commit)
 	if err != nil {
 		api.serverErrorResponse(w, r, err)
 		return
@@ -126,20 +146,7 @@ func (api *ApiConfig) HandleProcessTextFile(w http.ResponseWriter, r *http.Reque
 	}
 
 	go func() {
-		dst, err := payload.Serve()
-		if err != nil {
-			payload.ShiftError(err)
-			return
-		}
-		err = payload.Dir.Submit()
-		if err != nil {
-			payload.ShiftError(err)
-			return
-		}
-
-		path := filepath.Join(dst, entry.FileName)
-
-		err = os.WriteFile(path, []byte(entry.Content), 0644)
+		_, err := payload.Serve()
 		if err != nil {
 			payload.ShiftError(err)
 			return

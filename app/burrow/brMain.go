@@ -12,8 +12,8 @@ import (
 
 type Directory struct {
 	Mu       *sync.RWMutex         `yaml:"-"`
-	InfMu    *sync.RWMutex         `yaml:"-"`
 	Explored atomic.Bool           `yaml:"-"`
+	Submited bool                  `yaml:"-"`
 	Path     string                `yaml:"path"`
 	Children map[string]*Directory `yaml:"children"`
 	Files    []string              `yaml:"existingFiles"`
@@ -40,7 +40,6 @@ func New(path string) *Directory {
 	new := &Directory{
 		Path:     path,
 		Children: map[string]*Directory{},
-		InfMu:    &sync.RWMutex{},
 		Mu:       &sync.RWMutex{},
 	}
 	new.AddToAll()
@@ -87,6 +86,7 @@ func NewGlobal(title, path string) (*Directory, error) {
 	ok, err := internal.IsDir(path)
 	if ok {
 		head := New(path)
+		head.Submited = true
 		err := head.ExploreGlobal(config.Default.App.RootExploringDepth)
 		if err != nil {
 			return nil, err

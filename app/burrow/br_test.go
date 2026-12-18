@@ -5,13 +5,9 @@ import (
 )
 
 func TestMain(t *testing.T) {
-	b := Directory{
-		Path:     "/home/alireza/GoPrj/Clonopher/tmp",
-		Children: make(map[string]*Directory),
-	}
+	b := New(t.TempDir())
 	err := b.Explore()
 	if err != nil {
 		t.Log(err)
 	}
-	// fmt.Println(b)
 }

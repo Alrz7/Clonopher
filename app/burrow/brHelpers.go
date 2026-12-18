@@ -9,36 +9,53 @@ import (
 	"github.com/spf13/fileflow"
 )
 
-// Fs-Helpers
-func (d *Directory) DropFileHere(src string) (string, error) {
-	dst := filepath.Join(d.Path, filepath.Base(src))
-	return fileflow.Move(src, dst)
+func (a *Asset) MoveHere(dst *Directory) error {
+	_, err := fileflow.Move(a.Src, filepath.Join(dst.Path, filepath.Base(a.Src)))
+	return err
 }
 
-func (d *Directory) CopyFileHere(src string) (string, error) {
-	dst := filepath.Join(d.Path, filepath.Base(src))
-	return fileflow.Copy(src, dst)
-}
-func (d *Directory) SubmitDropFileHere(src string) (string, error) {
-	sErr := d.Submit()
-	if sErr != nil {
-		return "", sErr
-	}
-	finalPath, dErr := d.DropFileHere(src)
-	return finalPath, dErr
+func (a *Asset) CopyHere(dst *Directory) error {
+	_, err := fileflow.Copy(a.Src, filepath.Join(dst.Path, filepath.Base(a.Src)))
+	return err
 }
 
-func (d *Directory) SubmitCopyFileHere(src string) (string, error) {
-	sErr := d.Submit()
-	if sErr != nil {
-		return "", sErr
+func (a Assets) MoveAll(dst *Directory) error {
+	for _, asset := range a {
+		err := asset.MoveHere(dst)
+		if err != nil {
+			return err
+		}
 	}
-	finalPath, cErr := d.CopyFileHere(src)
-	return finalPath, cErr
+	return nil
+}
+
+func (a Assets) CopyAll(dst *Directory) error {
+	for _, asset := range a {
+		err := asset.CopyHere(dst)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (d *Directory) Submit() error {
-	return os.MkdirAll(d.Path, 0755)
+	d.Mu.Lock()
+	defer d.Mu.Unlock()
+
+	if d.Submited {
+		return nil
+	}
+	if err := os.MkdirAll(d.Path, 0755); err != nil {
+		return err
+	}
+	if d.Info != nil {
+		if err := d.WriteHelperFile(d.Info); err != nil {
+			return err
+		}
+	}
+	d.Submited = true
+	return nil
 }
 
 func ShouldSkip(dirname string) bool {
@@ -64,18 +81,18 @@ func ShouldSkip(dirname string) bool {
 
 // in-memmory helpers
 
-func (d *Directory) setRoots(roots map[string]*Directory) {
-	d.Mu.Lock()
-	defer d.Mu.Unlock()
+// func (d *Directory) setRoots(roots map[string]*Directory) {
+// 	d.Mu.Lock()
+// 	defer d.Mu.Unlock()
 
-	d.setRootsLocked(roots)
-}
+// 	d.setRootsLocked(roots)
+// }
 
 // *-Locked helpers require the caller to hold s.Mu.
 
-func (d *Directory) setRootsLocked(roots map[string]*Directory) {
-	d.Children = roots
-}
+// func (d *Directory) setRootsLocked(roots map[string]*Directory) {
+// 	d.Children = roots
+// }
 
 func (d *Directory) AddRoot(rootName string, root *Directory) {
 	d.Mu.Lock()
@@ -90,23 +107,23 @@ func (d *Directory) addRootLocked(rootName string, root *Directory) {
 	d.Children[rootName] = root
 }
 
-func (d *Directory) setFiles(files []string) {
-	d.Mu.Lock()
-	defer d.Mu.Unlock()
+// func (d *Directory) setFiles(files []string) {
+// 	d.Mu.Lock()
+// 	defer d.Mu.Unlock()
 
-	d.setFilesLocked(files)
-}
+// 	d.setFilesLocked(files)
+// }
 
-func (d *Directory) setFilesLocked(files []string) {
-	d.Files = files
-}
+// func (d *Directory) setFilesLocked(files []string) {
+// 	d.Files = files
+// }
 
-func (d *Directory) addFile(file string) {
-	d.Mu.Lock()
-	defer d.Mu.Unlock()
+// func (d *Directory) addFile(file string) {
+// 	d.Mu.Lock()
+// 	defer d.Mu.Unlock()
 
-	d.addFileLocked(file)
-}
+// 	d.addFileLocked(file)
+// }
 
 func (d *Directory) addFileLocked(file string) {
 	d.Files = append(d.Files, file)
@@ -115,7 +132,6 @@ func (d *Directory) addFileLocked(file string) {
 func (d *Directory) SetInfo(info *DirInfo) {
 	d.Mu.Lock()
 	defer d.Mu.Unlock()
-
 	d.setInfoLocked(info)
 }
 

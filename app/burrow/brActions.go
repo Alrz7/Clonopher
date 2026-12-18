@@ -114,15 +114,7 @@ Rules:
 	loggy.AddNewf(loggy.PdLInfo, "Info generated! for %v <%v...>", d.Path, respContent)
 	d.Mu.RUnlock()
 
-	d.Mu.Lock()
-	defer d.Mu.Unlock()
-
-	d.setInfoLocked(&inf)
-	err = d.WriteNewHelperFile(d.Info)
-	if err != nil {
-		return err
-	}
-
+	d.SetInfo(&inf)
 	return nil
 }
 
@@ -140,17 +132,14 @@ Rules:
 // 	return nil
 // }
 
-func (d *Directory) WriteNewHelperFile(inf *DirInfo) error {
+func (d *Directory) WriteHelperFile(inf *DirInfo) error {
 	b, err := yaml.Marshal(inf)
 	if err != nil {
 		return err
 	}
 	header := []byte("# This file is Managed by Clonopher. Manual edits may be overwritten.\n\n")
 	content := append(header, b...)
-	err = d.Submit()
-	if err != nil {
-		return err
-	}
+
 	path := filepath.Join(d.Path, internal.HelperFileName)
 	err = os.WriteFile(path, content, 0644)
 	if err != nil {
