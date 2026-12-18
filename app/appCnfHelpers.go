@@ -114,8 +114,8 @@ func ParseSources(sources, infos, root, actionPolicy string) ([]*core.Payload, e
 			assets = append(assets, &asset)
 		}
 
-		var submit bool = false
-		var commit func(dst *burrow.Directory) error = nil
+		var submit bool
+		var commit func(dst *burrow.Directory) error
 
 		switch actionPolicy {
 		case internal.PlcCopy:
@@ -126,6 +126,8 @@ func ParseSources(sources, infos, root, actionPolicy string) ([]*core.Payload, e
 			commit = assets.MoveAll
 		case internal.PlcNotify:
 			submit = true
+		default:
+			return nil, loggy.Sayf("unknown action policy %q, expected copy, move or notify", actionPolicy)
 		}
 
 		p, err := core.New(
