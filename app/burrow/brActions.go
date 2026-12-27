@@ -48,7 +48,7 @@ func (d *Directory) readHelperFileLocked() error {
 	return nil
 }
 
-func (d *Directory) InferDirInfo(provider *providers.Provider) error {
+func (d *Directory) InferDirInfo(provider *providers.Provider, model string) error {
 	d.Mu.RLock()
 	if d.Info != nil {
 		d.Mu.RUnlock()
@@ -83,7 +83,7 @@ Rules:
 
 	req := providers.LlmRequest{
 		Provider: provider,
-		Model:    provider.ActiveModel,
+		Model:    model,
 		Stream:   false,
 		Messages: []providers.LlmMessage{
 			{Role: "system", Content: query},

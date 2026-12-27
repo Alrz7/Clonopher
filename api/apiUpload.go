@@ -69,28 +69,17 @@ func (api *ApiConfig) HandleProcessFiles(w http.ResponseWriter, r *http.Request)
 		policy = config.Default.App.ActionPolicy
 	}
 
-	var submit bool
-	var commit func(dst *burrow.Directory) error
-
-	switch policy {
-	case internal.PlcCopy:
-		submit = true
-		commit = assets.CopyAll
-	case internal.PlcMove:
-		submit = true
-		commit = assets.MoveAll
-	case internal.PlcNotify:
-		submit = true
-	default:
-		api.badRequestResponse(w, r, loggy.Sayf("unknown action policy %q, expected copy, move or notify", policy))
-		return
-	}
-
-	payload, err := core.New(&config.Default, entry.Name, finalDstRoot, assets, entry.Description, submit, commit)
+	payload, err := core.PayloadInput{
+		Name:         entry.Name,
+		Head:         finalDstRoot,
+		Description:  entry.Description,
+		ActionPolicy: entry.ActionPolicy,
+	}.Generate()
 	if err != nil {
 		api.serverErrorResponse(w, r, err)
 		return
 	}
+	payload.Assets = assets
 
 	err = api.writeJSON(w, http.StatusAccepted, internal.Envelope{"message": "starting to serve payload!"}, nil)
 	if err != nil {
@@ -107,7 +96,7 @@ func (api *ApiConfig) HandleProcessFiles(w http.ResponseWriter, r *http.Request)
 			payload.ShiftError(err)
 			return
 		}
-		if commit == nil {
+		if payload.Commit == nil {
 			// notify only decides a destination; the staged file is left for
 			// the user instead of being trashed with nothing written.
 			return
@@ -143,7 +132,15 @@ func (api *ApiConfig) HandleProcessTextFile(w http.ResponseWriter, r *http.Reque
 		return os.WriteFile(finalPath, []byte(entry.Content), 0644)
 	}
 
-	payload, err := core.New(&config.Default, entry.FileName, entry.Head, []*burrow.Asset{}, entry.Description, true, commit)
+	var submit = true
+	payload, err := core.PayloadInput{
+		Name:        entry.FileName,
+		Head:        entry.Head,
+		Description: entry.Description,
+		Assets:      []string{},
+		Submit:      &submit,
+		CommitFunc:  commit,
+	}.Generate()
 	if err != nil {
 		api.serverErrorResponse(w, r, err)
 		return

@@ -18,8 +18,6 @@ const (
 	PlcNone    = "none"
 	PlcCopy    = "copy"
 	PlcMove    = "move"
-	PlcAskCopy = "ask-copy"
-	PlcAskMove = "ask-move"
 )
 
 type ActionType string

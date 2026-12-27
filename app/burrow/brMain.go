@@ -86,11 +86,11 @@ func NewGlobal(title, path string) (*Directory, error) {
 	if ok {
 		head := New(path)
 		head.Submited = true
-		err := head.ExploreGlobal(config.Default.App.RootExploringDepth)
+		err = head.SetAsGlobal(title)
 		if err != nil {
 			return nil, err
 		}
-		err = head.SetAsGlobal(title)
+		err := head.ExploreByDepth(config.Default.App.RootExploringDepth)
 		if err != nil {
 			return nil, err
 		}
@@ -109,4 +109,16 @@ func GetFromGlobals(title string) (*Directory, bool) {
 	defer GlbsMu.RUnlock()
 	res, ok := Globals[title]
 	return res, ok
+}
+
+func CheckGlobalHead(head string) (*Directory, error) {
+	dir, ok := GetFromGlobals(head)
+	if !ok {
+		var err error
+		dir, err = NewGlobal("", head)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return dir, nil
 }

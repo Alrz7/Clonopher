@@ -34,9 +34,9 @@ func (a ActMove) Body() *ActionBody {
 func (a ActMove) Run(p *Payload) (reserve bool, err error) {
 	req := providers.JevRequest{
 		State:     p.GetState(),
-		Provider:  p.JevProvider,
+		Provider:  p.Providers.JevProvider,
 		Questions: map[string]providers.JevQuestion{},
-		Model:     p.JevProvider.ActiveModel,
+		Model:     p.Providers.JevModel,
 	}
 
 	var q = providers.JevQuestion{

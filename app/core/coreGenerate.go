@@ -127,8 +127,8 @@ Output exactly one valid JSON object with these fields:
 Return JSON only. Do not include Markdown, headings, or explanations.`
 
 	req := providers.LlmRequest{
-		Provider: p.LlmProvider,
-		Model:    p.LlmProvider.ActiveModel,
+		Provider: p.Providers.LlmProvider,
+		Model:    p.Providers.LlmModel,
 		Stream:   false,
 		Messages: []providers.LlmMessage{
 			{Role: "system", Content: query},
@@ -156,7 +156,7 @@ Return JSON only. Do not include Markdown, headings, or explanations.`
 	newPath := filepath.Join(oldPath, respContent.Name)
 	newDirectory := burrow.New(newPath)
 
-	newDirectory.SetInfo(&burrow.DirInfo{Path: newDirectory.Path, CreatedAt: time.Now(), UpdatedAt: time.Now(), Brief: respContent.Brief, Creator: &burrow.InfoProvider{Provider: p.LlmProvider.Name, Model: req.Model}})
+	newDirectory.SetInfo(&burrow.DirInfo{Path: newDirectory.Path, CreatedAt: time.Now(), UpdatedAt: time.Now(), Brief: respContent.Brief, Creator: &burrow.InfoProvider{Provider: p.Providers.LlmProvider.Name, Model: req.Model}})
 	loggy.AddNewf(loggy.PdLInfo, "Info generated! for %v <%v...>", p.Status.Name, respContent.Brief)
 
 	p.Dir.AddRoot(respContent.Name, newDirectory)

@@ -2,10 +2,13 @@ package core
 
 import (
 	"clonopher/app/burrow"
+	"clonopher/app/config"
 	"clonopher/app/providers"
+	"clonopher/internal"
 	"clonopher/internal/helpers"
 	"clonopher/internal/loggy"
 	"context"
+	"crypto/rand"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -13,10 +16,87 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"gopkg.in/yaml.v3"
 )
+
+// ----- Payloads -----
+
+func (p PayloadInputs) Generate() ([]*Payload, error) {
+	var res []*Payload
+	for _, inp := range p {
+		payload, err := inp.Generate()
+		if err != nil {
+			return res, err
+		}
+		res = append(res, payload)
+	}
+	return res, nil
+}
+
+func (p PayloadInput) Generate() (*Payload, error) {
+	config := config.CheckSelectedConfig(p.Config)
+
+	dir, err := burrow.CheckGlobalHead(p.Head)
+	if err != nil {
+		return nil, err
+	}
+	id := rand.Text()
+
+	jevProvider, jevModel, err := config.JevProviders.CheckSelectedOptions(p.JevProvider, p.JevModel)
+	if err != nil {
+		return nil, err
+	}
+	llmProvider, llmModel, err := config.LlmProviders.CheckSelectedOptions(p.LlmProvider, p.LlmModel)
+	if err != nil {
+		return nil, err
+	}
+
+	assets, name := burrow.GenAssetByGroup(p.Assets)
+	if p.Name == "" {
+		p.Name = name
+	}
+
+	submit, commit, err := CheckSelectedPolicys(assets, p.Submit, p.Commit, p.ActionPolicy, p.CommitFunc)
+	if err != nil {
+		return nil, err
+	}
+
+	now := time.Now()
+	status := Status{
+		Mu:        &sync.RWMutex{},
+		Id:        id,
+		Name:      p.Name,
+		State:     PayloadStateQueued,
+		Directory: dir,
+		StartedAt: now,
+		UpdatedAt: now,
+	}
+
+	Payload := Payload{
+		Head:   p.Head,
+		Assets: assets,
+		Info: &ObjectInfo{
+			Description: p.Description,
+		},
+		Dir: dir,
+		Providers: providers.ProviderPack{
+			JevProvider: jevProvider,
+			LlmProvider: llmProvider,
+			JevModel:    jevModel,
+			LlmModel:    llmModel,
+		},
+		Status: &status,
+		Submit: submit,
+		Commit: commit,
+	}
+	PDB.Insert(&Payload)
+	// Stats.AddNew(id, name, dir)
+
+	return &Payload, nil
+}
 
 // ---- classifiers ----
 func (c *ClsConfig) LoadExistingClassifiers(dir string) error {
@@ -64,8 +144,8 @@ func (c *ClsConfig) LoadExistingClassifiers(dir string) error {
 func (p *Payload) SelectRelevantClassifiers(c *ClsConfig) (*releventCls, error) {
 	state := p.GetState()
 	req := providers.JevRequest{
-		Provider:  p.JevProvider,
-		Model:     p.JevProvider.ActiveModel,
+		Provider:  p.Providers.JevProvider,
+		Model:     p.Providers.JevModel,
 		State:     state,
 		Questions: map[string]providers.JevQuestion{},
 	}
@@ -188,4 +268,35 @@ func (p *Payload) SubmitDestination() error {
 		return err
 	}
 	return nil
+}
+
+func ApplyDefaultPolicy(assets burrow.Assets, actionPolicy string) (submit bool, commit CommitFunc, err error) {
+	switch actionPolicy {
+	case internal.PlcCopy:
+		submit = true
+		commit = assets.CopyAll
+	case internal.PlcMove:
+		submit = true
+		commit = assets.MoveAll
+	case internal.PlcNotify:
+		submit = true
+	default:
+		return false, nil, loggy.Sayf("unknown action policy %q, expected copy, move or notify", actionPolicy)
+	}
+	return submit, commit, nil
+}
+
+func CheckSelectedPolicys(assets burrow.Assets, submit *bool, commit, actionPolicy string, commitFunc CommitFunc) (bool, CommitFunc, error) {
+	switch {
+	case submit != nil && commit != "":
+		// here we set the selected commit title as actionPolicy to be selected as the right case in ApplyDefaultPolicy
+		_, commit, err := ApplyDefaultPolicy(assets, commit)
+		return *submit, commit, err
+
+	case submit != nil && commitFunc != nil:
+		return *submit, commitFunc, nil
+
+	default:
+		return ApplyDefaultPolicy(assets, actionPolicy)
+	}
 }

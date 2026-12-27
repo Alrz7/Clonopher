@@ -2,7 +2,6 @@ package burrow
 
 import (
 	"io/fs"
-	"maps"
 	"path/filepath"
 )
 
@@ -55,40 +54,22 @@ Pre-Explores an Directory, its mainly used for Globals(Heads)
 depth == 0 --> only explores Head itself
 depth < 0  --> explores till end (every sub-Directories)
 */
-func (d *Directory) ExploreGlobal(depth int) error {
-	exploreIfNot := func() error {
-		d.Mu.RLock()
-		explored := d.Explored
-		d.Mu.RUnlock()
-
-		if !explored {
-			err := d.Explore()
-			if err != nil {
-				return err
-			}
-		}
+func (d *Directory) ExploreByDepth(depth int) error {
+	if depth < 0 {
 		return nil
 	}
-
-	err := exploreIfNot()
+	err := d.Explore()
 	if err != nil {
 		return err
 	}
-
-	d.Mu.RLock()
-	if depth == 0 {
-		d.Mu.RUnlock()
+	if d.Children == nil {
 		return nil
 	}
-	var roots = map[string]*Directory{}
-	maps.Copy(roots, d.Children)
-	d.Mu.RUnlock()
-
-	for _, root := range roots {
-		if root == nil {
-			continue
+	for _, child := range d.Children {
+		if child == nil {
+			return nil
 		}
-		err := root.ExploreGlobal(depth - 1)
+		err := child.ExploreByDepth(depth - 1)
 		if err != nil {
 			return err
 		}

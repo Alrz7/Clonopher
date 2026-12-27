@@ -39,6 +39,11 @@ type ApiOptions struct {
 	Port int `koanf:"port"`
 }
 
+func CheckSelectedConfig(title string) *Config {
+	// default only, for now.
+	return &Default
+}
+
 func (c *Config) GetActiveJevProvider() (*providers.Provider, error) {
 	provider, ok := c.JevProviders.All[c.JevProviders.ActiveProvider]
 	if !ok {
@@ -52,4 +57,60 @@ func (c *Config) GetActiveLlmProvider() (*providers.Provider, error) {
 		return nil, loggy.Sayf("Active-LlmProvider <%v> Is NOT initiated inside configs...", c.LlmProviders.ActiveProvider)
 	}
 	return provider, nil
+}
+
+func (p *ProviderOptions) GetModel(model, provider string) (*providers.Provider, string, error) {
+	if Has(provider) {
+		prv, ok := p.HasProvider(provider)
+		if !ok {
+			return nil, "", loggy.Sayf("provider %v was not found!", provider)
+		}
+		model, ok := prv.HasModel(model)
+		if ok {
+			return prv, model, nil
+		}
+		return nil, "", loggy.Sayf("provider %v does Not have a model called %v", provider, model)
+	}
+
+	for _, prv := range p.All {
+		model, ok := prv.HasModel(model)
+		if ok {
+			return prv, model, nil
+		}
+	}
+	return nil, "", loggy.Sayf("model %v was not found under any provider", model)
+}
+
+func (p *ProviderOptions) HasProvider(provider string) (*providers.Provider, bool) {
+	prv, ok := p.All[provider]
+	return prv, ok
+}
+
+func (p *ProviderOptions) CheckSelectedOptions(provider, model string) (*providers.Provider, string, error) {
+	switch {
+	case Has(model):
+		return p.GetModel(model, provider)
+
+	case Has(provider) && !Has(model):
+		prv, ok := p.HasProvider(provider)
+		if ok {
+			return prv, p.ActiveModel, nil
+		}
+		return nil, "", loggy.Sayf("provider %v was not found!", provider)
+
+	default:
+		prv, ok := p.HasProvider(p.ActiveProvider)
+		if ok {
+			model, ok := prv.HasModel(model)
+			if ok {
+				return prv, model, nil
+			}
+			return nil, model, loggy.Sayf("provider %v does Not have a model called %v", provider, model)
+		}
+		return nil, "", loggy.Sayf("active-Provider [%v] was not Found in Provider-list", p.ActiveProvider)
+	}
+}
+
+func Has(s string) bool {
+	return s != ""
 }

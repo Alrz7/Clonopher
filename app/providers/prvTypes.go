@@ -1,6 +1,9 @@
 package providers
 
-import "clonopher/internal/loggy"
+import (
+	"clonopher/internal/helpers"
+	"clonopher/internal/loggy"
+)
 
 type Provider struct {
 	Name        string        `koanf:"name"`
@@ -13,6 +16,14 @@ type Provider struct {
 	CrtLimit    int           `koanf:"criteria_limit"`
 	// AdditionalHeaders map[string]string `koanf:"headers"`
 }
+
+type ProviderPack struct {
+	JevProvider *Provider
+	JevModel    string
+	LlmProvider *Provider
+	LlmModel    string
+}
+
 type JevQaTypes string
 
 const (
@@ -79,4 +90,11 @@ type LlmRequest struct {
 
 func (r JevResponse) IsValid() bool {
 	return r.Model != "" && len(r.Answers) > 0
+}
+
+func (p *Provider) HasModel(model string) (string, bool) {
+	if helpers.IsOneOfs(model, p.Models) {
+		return model, true
+	}
+	return "", false
 }

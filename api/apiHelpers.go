@@ -80,7 +80,7 @@ func (api *ApiConfig) readJson(w http.ResponseWriter, r *http.Request, dst any) 
 	return nil
 }
 
-func SetFallbackName(files []*burrow.Asset, name *string) {
+func SetFallbackName(files burrow.Assets, name *string) {
 	var names []string
 
 	for _, f := range files {

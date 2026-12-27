@@ -31,7 +31,7 @@ func (p *Payload) Serve() (string, error) {
 		if p.Dir.Info == nil {
 			p.Dir.Mu.RUnlock()
 			p.SetState(PayloadStateInferring)
-			err := p.Dir.InferDirInfo(p.LlmProvider)
+			err := p.Dir.InferDirInfo(p.Providers.LlmProvider, p.Providers.LlmModel)
 			if err != nil {
 				return false, err
 			}
@@ -40,9 +40,9 @@ func (p *Payload) Serve() (string, error) {
 		}
 
 		req := providers.JevRequest{
-			Provider:  p.JevProvider,
+			Provider:  p.Providers.JevProvider,
 			Questions: map[string]providers.JevQuestion{},
-			Model:     p.JevProvider.ActiveModel,
+			Model:     p.Providers.JevModel,
 		}
 
 		var err error

@@ -6,10 +6,7 @@ import (
 	"clonopher/app/core"
 	"clonopher/internal"
 	"clonopher/internal/loggy"
-	"crypto/rand"
-	"path/filepath"
 	"strings"
-	"sync"
 	"unicode"
 )
 
@@ -88,57 +85,19 @@ func ParseSources(sources, infos, root, actionPolicy string) ([]*core.Payload, e
 
 	for i, srcs := range srcGroups {
 		desc := ""
-
 		if len(infList) == 1 {
 			desc = infList[0]
 		} else if len(infList) > 1 {
 			desc = infList[i]
 		}
 
-		name := filepath.Base(srcs[0])
-		nameRunes := []rune(name)
+		p, err := core.PayloadInput{
+			Head:         root,
+			Description:  desc,
+			Assets:       srcs,
+			ActionPolicy: actionPolicy,
+		}.Generate()
 
-		if len(nameRunes) > 35 {
-			name = string(nameRunes[:35]) + "..."
-		}
-
-		var assets burrow.Assets
-		for _, src := range srcs {
-			asset := burrow.Asset{
-				Mu:       &sync.RWMutex{},
-				ID:       rand.Text(),
-				FileName: name,
-				Src:      src,
-				Status:   burrow.StgActive,
-			}
-			assets = append(assets, &asset)
-		}
-
-		var submit bool
-		var commit func(dst *burrow.Directory) error
-
-		switch actionPolicy {
-		case internal.PlcCopy:
-			submit = true
-			commit = assets.CopyAll
-		case internal.PlcMove:
-			submit = true
-			commit = assets.MoveAll
-		case internal.PlcNotify:
-			submit = true
-		default:
-			return nil, loggy.Sayf("unknown action policy %q, expected copy, move or notify", actionPolicy)
-		}
-
-		p, err := core.New(
-			&config.Default,
-			name,
-			root,
-			assets,
-			desc,
-			submit,
-			commit,
-		)
 		if err != nil {
 			return nil, err
 		}
