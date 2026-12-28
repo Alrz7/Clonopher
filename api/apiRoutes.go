@@ -3,6 +3,7 @@ package api
 import (
 	"clonopher/ext"
 	"clonopher/internal"
+	"clonopher/mcp"
 	"io/fs"
 	"net/http"
 	"strings"
@@ -39,6 +40,13 @@ func (api *ApiConfig) routes() (*httprouter.Router, error) {
 	router.HandlerFunc(http.MethodPost, "/api/v1/payloads/text", api.HandleProcessTextFile)
 	router.HandlerFunc(http.MethodPost, "/api/v1/payloads/file", api.HandleUploadFile)
 	router.HandlerFunc(http.MethodDelete, "/api/v1/payloads/file", api.HandleDeleteStaging)
+
+	// MCP Routing
+	mcpHandler := mcp.Setup()
+
+	router.Handler(http.MethodPost, "/mcp", mcpHandler)
+	router.Handler(http.MethodGet, "/mcp", mcpHandler)
+	router.Handler(http.MethodDelete, "/mcp", mcpHandler)
 
 	return router, nil
 }

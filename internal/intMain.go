@@ -6,6 +6,8 @@ const (
 	ConfigFileName = "clonopher.config.yaml"
 	HelperFileName = ".clonopher.yaml"
 	Destination    = "Destination"
+	Jev            = "jev"
+	Llm            = "llm"
 )
 
 const (
@@ -14,10 +16,10 @@ const (
 	ApiMode    string = "api"
 	DryRunMode        = "dry"
 	// action policy --
-	PlcNotify  = "notify"
-	PlcNone    = "none"
-	PlcCopy    = "copy"
-	PlcMove    = "move"
+	PlcNotify = "notify"
+	PlcNone   = "none"
+	PlcCopy   = "copy"
+	PlcMove   = "move"
 )
 
 type ActionType string

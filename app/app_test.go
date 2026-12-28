@@ -10,5 +10,5 @@ func TestParseRoot(t *testing.T) {
 	if err != nil {
 		t.Log(err)
 	}
-	t.Log(burrow.Globals)
+	t.Log(burrow.Roots)
 }

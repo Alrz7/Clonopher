@@ -2,6 +2,7 @@ package burrow
 
 import (
 	"io/fs"
+	"math"
 	"path/filepath"
 )
 
@@ -50,24 +51,25 @@ func (s *Directory) Explore() error {
 }
 
 /*
-Pre-Explores an Directory, its mainly used for Globals(Heads)
+Pre-Explores an Directory, its mainly used for Roots(Heads)
 depth == 0 --> only explores Head itself
 depth < 0  --> explores till end (every sub-Directories)
 */
 func (d *Directory) ExploreByDepth(depth int) error {
 	if depth < 0 {
-		return nil
+		// negative means explore the whole tree; recurse until it runs out.
+		depth = math.MaxInt
 	}
 	err := d.Explore()
 	if err != nil {
 		return err
 	}
-	if d.Children == nil {
+	if depth == 0 || d.Children == nil {
 		return nil
 	}
 	for _, child := range d.Children {
 		if child == nil {
-			return nil
+			continue
 		}
 		err := child.ExploreByDepth(depth - 1)
 		if err != nil {

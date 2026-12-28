@@ -73,13 +73,13 @@ func (api *ApiConfig) HandleProcessFiles(w http.ResponseWriter, r *http.Request)
 		Name:         entry.Name,
 		Head:         finalDstRoot,
 		Description:  entry.Description,
-		ActionPolicy: entry.ActionPolicy,
+		ActionPolicy: policy,
+		ParsedAssets: assets,
 	}.Generate()
 	if err != nil {
 		api.serverErrorResponse(w, r, err)
 		return
 	}
-	payload.Assets = assets
 
 	err = api.writeJSON(w, http.StatusAccepted, internal.Envelope{"message": "starting to serve payload!"}, nil)
 	if err != nil {
@@ -137,7 +137,6 @@ func (api *ApiConfig) HandleProcessTextFile(w http.ResponseWriter, r *http.Reque
 		Name:        entry.FileName,
 		Head:        entry.Head,
 		Description: entry.Description,
-		Assets:      []string{},
 		Submit:      &submit,
 		CommitFunc:  commit,
 	}.Generate()

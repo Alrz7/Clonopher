@@ -37,26 +37,36 @@ func (p PayloadInputs) Generate() ([]*Payload, error) {
 }
 
 func (p PayloadInput) Generate() (*Payload, error) {
+	config.DefaultMu.RLock()
+	defer config.DefaultMu.RUnlock()
+
 	config := config.CheckSelectedConfig(p.Config)
 
-	dir, err := burrow.CheckGlobalHead(p.Head)
+	dir, err := burrow.CheckSelectedRoot(p.Head)
 	if err != nil {
 		return nil, err
 	}
 	id := rand.Text()
 
-	jevProvider, jevModel, err := config.JevProviders.CheckSelectedOptions(p.JevProvider, p.JevModel)
+	jevProvider, jevModel, err := config.JevProviders.CheckSelectedOptions(internal.Jev, p.JevProvider, p.JevModel)
 	if err != nil {
 		return nil, err
 	}
-	llmProvider, llmModel, err := config.LlmProviders.CheckSelectedOptions(p.LlmProvider, p.LlmModel)
+	llmProvider, llmModel, err := config.LlmProviders.CheckSelectedOptions(internal.Llm, p.LlmProvider, p.LlmModel)
 	if err != nil {
 		return nil, err
 	}
 
-	assets, name := burrow.GenAssetByGroup(p.Assets)
-	if p.Name == "" {
-		p.Name = name
+	// pre-built assets (API staging flow) win over raw paths
+	var assets burrow.Assets
+	if p.ParsedAssets != nil {
+		assets = p.ParsedAssets
+	} else {
+		var fallback string
+		assets, fallback = burrow.GenAssetByGroup(p.Assets)
+		if p.Name == "" {
+			p.Name = fallback
+		}
 	}
 
 	submit, commit, err := CheckSelectedPolicys(assets, p.Submit, p.Commit, p.ActionPolicy, p.CommitFunc)
@@ -272,6 +282,8 @@ func (p *Payload) SubmitDestination() error {
 
 func ApplyDefaultPolicy(assets burrow.Assets, actionPolicy string) (submit bool, commit CommitFunc, err error) {
 	switch actionPolicy {
+	case internal.PlcNone:
+		// dry run: decide a destination but never submit or commit
 	case internal.PlcCopy:
 		submit = true
 		commit = assets.CopyAll
@@ -281,7 +293,7 @@ func ApplyDefaultPolicy(assets burrow.Assets, actionPolicy string) (submit bool,
 	case internal.PlcNotify:
 		submit = true
 	default:
-		return false, nil, loggy.Sayf("unknown action policy %q, expected copy, move or notify", actionPolicy)
+		return false, nil, loggy.Sayf("unknown action policy %q, expected none, copy, move or notify", actionPolicy)
 	}
 	return submit, commit, nil
 }

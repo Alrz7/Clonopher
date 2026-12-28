@@ -42,7 +42,7 @@ func ParseRoots(roots string) error {
 	}
 
 	for root, path := range config.Default.App.Roots {
-		_, err := burrow.NewGlobal(root, path)
+		_, err := burrow.NewRoot(root, path)
 		if err != nil {
 			return err
 		}
@@ -96,6 +96,10 @@ func ParseSources(sources, infos, root, actionPolicy string) ([]*core.Payload, e
 			Description:  desc,
 			Assets:       srcs,
 			ActionPolicy: actionPolicy,
+			// JevProvider:  config.Default.JevProviders.ActiveProvider,
+			// LlmProvider:  config.Default.LlmProviders.ActiveProvider,
+			// JevModel:     config.Default.JevProviders.ActiveModel,
+			// LlmModel:     config.Default.LlmProviders.ActiveModel,
 		}.Generate()
 
 		if err != nil {

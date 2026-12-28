@@ -13,24 +13,7 @@ import (
 func (api *ApiConfig) HandleGetPayloadStats(w http.ResponseWriter, r *http.Request) {
 	res := internal.Envelope{}
 
-	snapShot := map[string]core.Status{}
-
-	core.PDB.Mu.RLock()
-	for id, payload := range core.PDB.All {
-		payload.Status.Mu.RLock()
-		status := *payload.Status
-		payload.Status.Mu.RUnlock()
-
-		for _, st := range status.Road {
-			status.RoadStr = append(status.RoadStr, st.Path)
-		}
-		status.Path = status.Directory.Path
-		status.Directory = nil
-		status.Road = nil
-		snapShot[id] = status
-	}
-	core.PDB.Mu.RUnlock()
-
+	snapShot := core.PDB.Snapshot(nil)
 	res["payloads"] = snapShot
 
 	err := api.writeJSON(w, http.StatusOK, res, nil)
@@ -55,9 +38,9 @@ func (api *ApiConfig) HandleGetGlobalLogs(w http.ResponseWriter, r *http.Request
 func (api *ApiConfig) HandleGetDirList(w http.ResponseWriter, r *http.Request) {
 	res := internal.Envelope{}
 
-	burrow.GlbsMu.RLock()
-	list := slices.Collect(maps.Keys(burrow.Globals))
-	burrow.GlbsMu.RUnlock()
+	burrow.Roots.Mu.RLock()
+	list := slices.Collect(maps.Keys(burrow.Roots.All))
+	burrow.Roots.Mu.RUnlock()
 	slices.Sort(list)
 	res["list"] = list
 
@@ -79,7 +62,7 @@ func (api *ApiConfig) HandleGetGlobalDirectory(w http.ResponseWriter, r *http.Re
 	}
 	res := internal.Envelope{}
 
-	slected, found := burrow.GetFromGlobals(entry.Title)
+	slected, found := burrow.GetFromRoots(entry.Title)
 	if !found {
 		api.badRequestResponse(w, r, loggy.Sayf("Option %v was not found in Global Map!", entry.Title))
 		return

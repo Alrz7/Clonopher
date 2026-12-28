@@ -8,6 +8,9 @@ import (
 
 func GenAssetByGroup(src []string) (Assets, string) {
 	var assets Assets
+	if len(src) == 0 {
+		return assets, ""
+	}
 	name := filepath.Base(src[0])
 	nameRunes := []rune(name)
 

@@ -4,7 +4,10 @@ import (
 	"clonopher/app/burrow"
 	"clonopher/internal"
 	"clonopher/internal/loggy"
+	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -137,7 +140,7 @@ func (p *Payload) ShiftNewWarnf(format string, params ...string) {
 	pStat.Logs = append(pStat.Logs, Log{Type: loggy.PdLWarn, Content: fmt.Sprintf(format, params), Timestamp: time.Now()})
 }
 
-func (db *Payloads) Snapshot() []*Status {
+func (db *Payloads) ListStatus() []*Status {
 	db.Mu.RLock()
 	statuses := make([]*Status, 0, len(db.All))
 	for _, payload := range db.All {
@@ -152,4 +155,130 @@ func (db *Payloads) Snapshot() []*Status {
 		return statuses[i].Id < statuses[j].Id
 	})
 	return statuses
+}
+
+type Snapshot map[string]Status
+
+func (p *Payload) Snapshot() Status {
+	p.Status.Mu.RLock()
+	status := *p.Status
+	p.Status.Mu.RUnlock()
+	for _, st := range status.Road {
+		status.RoadStr = append(status.RoadStr, st.Path)
+	}
+	status.Path = status.Directory.Path
+	status.Directory = nil
+	status.Road = nil
+	return status
+}
+
+func (db *Payloads) Snapshot(filter ...FilterFunc) Snapshot {
+	snapshot := Snapshot{}
+	db.Mu.RLock()
+	for id, payload := range db.All {
+		payload.Status.Mu.RLock()
+		status := *payload.Status
+		payload.Status.Mu.RUnlock()
+
+		if len(filter) != 0 && !status.PassFilters(filter...) {
+			continue
+		}
+
+		for _, st := range status.Road {
+			status.RoadStr = append(status.RoadStr, st.Path)
+		}
+		status.Path = status.Directory.Path
+		status.Directory = nil
+		status.Road = nil
+		snapshot[id] = status
+	}
+	db.Mu.RUnlock()
+	return snapshot
+}
+
+type Sort int
+
+const (
+	ASC  Sort = 0
+	DESC Sort = 1
+)
+
+// List orders the snapshot by recency (ASC = oldest first, DESC = newest
+// first) and truncates to limit; limit <= 0 returns everything.
+func (s Snapshot) List(limit int, sort Sort) []Status {
+	list := slices.Collect(maps.Values(s))
+	slices.SortFunc(list, func(a, b Status) int {
+		if sort == ASC {
+			return a.UpdatedAt.Compare(b.UpdatedAt)
+		}
+		return b.UpdatedAt.Compare(a.UpdatedAt)
+	})
+	if limit > 0 && limit < len(list) {
+		list = list[:limit]
+	}
+	return list
+}
+
+type FilterFunc func(s *Status) bool
+
+func (s *Status) PassFilters(param ...FilterFunc) bool {
+	for _, p := range param {
+		if !p(s) {
+			return false
+		}
+	}
+	return true
+}
+
+// IsTerminal reports whether the state can no longer change: the payload
+// finished, failed, or was cancelled.
+func (s PayloadState) IsTerminal() bool {
+	switch s {
+	case PayloadStateCompleted, PayloadStateFailed, PayloadStateCancelled:
+		return true
+	}
+	return false
+}
+
+// WaitTerminal blocks until every given payload reaches a terminal state,
+// the timeout elapses, or ctx is cancelled. It returns a snapshot of just
+// the waited ids and whether the wait ended before all of them were done.
+func (db *Payloads) WaitTerminal(ctx context.Context, ids []string, timeout time.Duration) (Snapshot, bool, error) {
+	db.Mu.RLock()
+	for _, id := range ids {
+		if _, ok := db.All[id]; !ok {
+			db.Mu.RUnlock()
+			return nil, false, loggy.Sayf("payload %v was not found", id)
+		}
+	}
+	db.Mu.RUnlock()
+
+	deadline := time.Now().Add(timeout)
+	for {
+		res := db.Snapshot()
+		waited := Snapshot{}
+		done := true
+		for _, id := range ids {
+			status, ok := res[id]
+			if !ok {
+				// gone from the db; nothing more to wait on
+				continue
+			}
+			waited[id] = status
+			if !status.State.IsTerminal() {
+				done = false
+			}
+		}
+		if done {
+			return waited, false, nil
+		}
+		if time.Now().After(deadline) {
+			return waited, true, nil
+		}
+		select {
+		case <-ctx.Done():
+			return waited, true, ctx.Err()
+		case <-time.After(300 * time.Millisecond):
+		}
+	}
 }

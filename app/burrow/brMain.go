@@ -4,6 +4,7 @@ import (
 	"clonopher/app/config"
 	"clonopher/internal"
 	"clonopher/internal/loggy"
+	"maps"
 	"path/filepath"
 	"sync"
 	"time"
@@ -35,6 +36,11 @@ type DirInfo struct {
 	Modifier  *InfoProvider `yaml:"modifier,omitempty" json:"modifier,omitempty"`
 }
 
+type DirBase struct {
+	Mu  *sync.RWMutex
+	All map[string]*Directory
+}
+
 func New(path string) *Directory {
 	new := &Directory{
 		Path:     path,
@@ -47,29 +53,40 @@ func New(path string) *Directory {
 
 // new with options...
 
-var All = make(map[string]*Directory)
-var AllMu = sync.RWMutex{}
+var DB = DirBase{
+	Mu:  &sync.RWMutex{},
+	All: make(map[string]*Directory),
+}
 
 func (d *Directory) AddToAll() {
-	AllMu.Lock()
-	defer AllMu.Unlock()
-	All[d.Path] = d
+	DB.Mu.Lock()
+	defer DB.Mu.Unlock()
+	DB.All[d.Path] = d
 }
 
 func GetFromAll(path string) (*Directory, bool) {
-	AllMu.RLock()
-	defer AllMu.RUnlock()
-	res, ok := All[path]
+	DB.Mu.RLock()
+	defer DB.Mu.RUnlock()
+	res, ok := DB.All[path]
 	return res, ok
 }
 
-// ----< Globals >----
-var Globals = make(map[string]*Directory)
-var GlbsMu = sync.RWMutex{}
+func (d *Directory) IsExplored() bool {
+	d.Mu.RLock()
+	defer d.Mu.RUnlock()
+	return d.Explored
+}
 
-func (d *Directory) SetAsGlobal(title string) error {
-	GlbsMu.Lock()
-	defer GlbsMu.Unlock()
+// ----< Roots >----
+
+var Roots = DirBase{
+	Mu:  &sync.RWMutex{},
+	All: make(map[string]*Directory),
+}
+
+func (d *Directory) SetAsRoot(title string) error {
+	Roots.Mu.Lock()
+	defer Roots.Mu.Unlock()
 	if title == "" {
 		var err error
 		title, err = filepath.Abs(filepath.Clean(d.Path))
@@ -77,16 +94,16 @@ func (d *Directory) SetAsGlobal(title string) error {
 			return err
 		}
 	}
-	Globals[title] = d
+	Roots.All[title] = d
 	return nil
 }
 
-func NewGlobal(title, path string) (*Directory, error) {
+func NewRoot(title, path string) (*Directory, error) {
 	ok, err := internal.IsDir(path)
 	if ok {
 		head := New(path)
 		head.Submited = true
-		err = head.SetAsGlobal(title)
+		err = head.SetAsRoot(title)
 		if err != nil {
 			return nil, err
 		}
@@ -104,18 +121,26 @@ func NewGlobal(title, path string) (*Directory, error) {
 	}
 }
 
-func GetFromGlobals(title string) (*Directory, bool) {
-	GlbsMu.RLock()
-	defer GlbsMu.RUnlock()
-	res, ok := Globals[title]
+func GetFromRoots(title string) (*Directory, bool) {
+	Roots.Mu.RLock()
+	defer Roots.Mu.RUnlock()
+	res, ok := Roots.All[title]
 	return res, ok
 }
 
-func CheckGlobalHead(head string) (*Directory, error) {
-	dir, ok := GetFromGlobals(head)
+func GetAllRoots() map[string]*Directory {
+	res := make(map[string]*Directory)
+	Roots.Mu.RLock()
+	defer Roots.Mu.RUnlock()
+	maps.Copy(res, Roots.All)
+	return res
+}
+
+func CheckSelectedRoot(head string) (*Directory, error) {
+	dir, ok := GetFromRoots(head)
 	if !ok {
 		var err error
-		dir, err = NewGlobal("", head)
+		dir, err = NewRoot("", head)
 		if err != nil {
 			return nil, err
 		}

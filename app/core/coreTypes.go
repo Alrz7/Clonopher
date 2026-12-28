@@ -91,19 +91,27 @@ type ActionDefinition struct {
 type ActionConfig map[string]Action
 
 type PayloadInput struct {
-	// Config       string              `json:"config"` // we Have To specify which it optional and which is essensial, and we better specify a lowlevel and high level tag to each one lows are direct ones and highs are auto generateds
+	// Internal-only fields
 	Config       string        `json:"-"`
-	Name         string        `json:"name"`
-	Head         string        `json:"head"`
-	Description  string        `json:"description"`
-	Assets       []string      `json:"assets"`
-	ActionPolicy string        `json:"ActionPolicy"`
-	Submit       *bool         `json:"submit"`
-	Commit       string        `json:"commit"`
 	CommitFunc   CommitFunc    `json:"-"`
-	JevProvider  string        `json:"jevProvider"`
-	LlmProvider  string        `json:"llmProvider"`
-	JevModel     string        `json:"jevModel"`
-	LlmModel     string        `json:"llmModel"`
+	ParsedAssets burrow.Assets `json:"-"`
+
+	// Required direct inputs
+	Name         string   `json:"name" jsonschema:"[DIRECT] Required payload name."`
+	Head         string   `json:"head" jsonschema:"[DIRECT] Required payload heading."`
+	Description  string   `json:"description" jsonschema:"[DIRECT] Required description of the payload."`
+	Assets       []string `json:"assets" jsonschema:"[DIRECT] Required list of asset file paths."`
+	ActionPolicy string   `json:"actionPolicy" jsonschema:"[DIRECT] Required policy controlling how actions are handled."`
+
+	// Optional direct overrides
+	Submit *bool  `json:"submit,omitempty" jsonschema:"[OPTIONAL] Whether to submit the payload immediately. Omit to use the default behavior."`
+	Commit string `json:"commit,omitempty" jsonschema:"[OPTIONAL] Custom commit message or value. Omit to use the default behavior."`
+
+	// Optional auto-resolved overrides
+	JevProvider string `json:"jevProvider,omitempty" jsonschema:"[OPTIONAL] Override the JEV provider. If omitted, Clonopher resolves it automatically."`
+	LlmProvider string `json:"llmProvider,omitempty" jsonschema:"[OPTIONAL] Override the LLM provider. If omitted, Clonopher resolves it automatically."`
+	JevModel    string `json:"jevModel,omitempty" jsonschema:"[OPTIONAL] Override the JEV model. If omitted, Clonopher resolves it automatically."`
+	LlmModel    string `json:"llmModel,omitempty" jsonschema:"[OPTIONAL] Override the LLM model. If omitted, Clonopher resolves it automatically."`
 }
+
 type PayloadInputs []*PayloadInput

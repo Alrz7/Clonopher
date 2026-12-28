@@ -451,7 +451,7 @@ func (m payloadTUIModel) refresh() tea.Cmd {
 
 // Copy logs while holding the status lock so rendering can't race with appends.
 func readPayloadTUIRows() []payloadTUIRow {
-	statuses := PDB.Snapshot()
+	statuses := PDB.ListStatus()
 	rows := make([]payloadTUIRow, 0, len(statuses))
 
 	for _, status := range statuses {
