@@ -125,8 +125,11 @@ func (d *Directory) addRootLocked(rootName string, root *Directory) {
 // 	d.addFileLocked(file)
 // }
 
-func (d *Directory) addFileLocked(file string) {
-	d.Files = append(d.Files, file)
+func (d *Directory) addFileLocked(filePath string) {
+	if filePath == "" || filePath[0] == '.' {
+		return
+	}
+	d.Files = append(d.Files, filePath)
 }
 
 func (d *Directory) SetInfo(info *DirInfo) {

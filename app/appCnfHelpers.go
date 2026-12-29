@@ -83,35 +83,52 @@ func ParseSources(sources, infos, root, actionPolicy string) ([]*core.Payload, e
 
 	var res []*core.Payload
 
-	for i, srcs := range srcGroups {
-		desc := ""
+	for i, group := range srcGroups {
+		info := ""
 		if len(infList) == 1 {
-			desc = infList[0]
+			info = infList[0]
 		} else if len(infList) > 1 {
-			desc = infList[i]
+			info = infList[i]
 		}
 
-		p, err := core.PayloadInput{
-			Head:         root,
-			Description:  desc,
-			Assets:       srcs,
-			ActionPolicy: actionPolicy,
-			// JevProvider:  config.Default.JevProviders.ActiveProvider,
-			// LlmProvider:  config.Default.LlmProviders.ActiveProvider,
-			// JevModel:     config.Default.JevProviders.ActiveModel,
-			// LlmModel:     config.Default.LlmProviders.ActiveModel,
-		}.Generate()
-
+		p, err := AssembleInput(group, info, root, actionPolicy)
 		if err != nil {
 			return nil, err
 		}
+		res = append(res, p)
+	}
+	return res, nil
+}
 
-		if p != nil {
-			res = append(res, p)
+func AssembleInput(group []string, info, root, actionPolicy string) (*core.Payload, error) {
+	var sources = []string{}
+	for _, path := range group {
+		ok, err := internal.IsFile(path)
+		if !ok {
+			if err != nil {
+				return nil, err
+			}
+			srcs, err := core.SelectFilesByPath(path)
+			if err != nil {
+				return nil, err
+			}
+			sources = append(sources, srcs...)
+		} else {
+			sources = append(sources, path)
 		}
 	}
 
-	return res, nil
+	p, err := core.PayloadInput{
+		Head:         root,
+		Description:  info,
+		Assets:       sources,
+		ActionPolicy: actionPolicy,
+	}.Generate()
+
+	if err != nil {
+		return nil, err
+	}
+	return p, nil
 }
 
 func parseSourceGroups(sources string) ([][]string, error) {

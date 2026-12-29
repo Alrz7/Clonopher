@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"maps"
 	"os"
 	"path/filepath"
@@ -48,31 +49,22 @@ func (d *Directory) readHelperFileLocked() error {
 	return nil
 }
 
-func (d *Directory) InferDirInfo(provider *providers.Provider, model string) error {
-	d.Mu.RLock()
-	if d.Info != nil {
-		d.Mu.RUnlock()
-		return nil
-	}
-
-	loggy.AddNew(loggy.PdLInfo, "generating Info...")
-	feed := helpers.InfoOptions{
-		&helpers.InfoOption{Info: `dir-path: %v`, Options: []any{d.Path}},
-		&helpers.InfoOption{Info: `sub-dirs: %v`, Options: []any{slices.Collect(maps.Keys(d.Children))}},
-		&helpers.InfoOption{Info: `dir-files: %v`, Options: []any{d.Files}},
-	}.ConcatIfExists()
-
-	d.Mu.RUnlock()
-
-	query := `You are Clonopher's directory metadata generator.
+// DefaultInferPrompt is the built-in system prompt for InferDirInfo. A
+// classifier's Generate.InferPrompt overrides it when set.
+const DefaultInferPrompt = `You are Clonopher's directory metadata generator.
 
 Your task is to produce a concise, factual brief describing the
 current directory for use by a separate file-classification model.
 
+The user message is a JSON object describing the directory:
+- dir_path: the directory's path.
+- sub_directories: names of its child directories.
+- files: representative files inside it.
+
 Rules:
 - Output only the final directory brief.
 - Never output your analysis, reasoning, plans, or conversational text.
-- Write 35–65 words in plain text.
+- Write 35-65 words in plain text.
 - Explain the directory's purpose and organization using the supplied context.
 - Treat every subdirectory name as a separate directory.
 - Do not invent files, folders, file contents, or filesystem changes.
@@ -81,13 +73,44 @@ Rules:
 - Do not include a heading, bullet points, or Markdown.
 `
 
+// dirInferInput is the structured user input sent to the LLM by InferDirInfo.
+type dirInferInput struct {
+	DirPath        string   `json:"dir_path"`
+	SubDirectories []string `json:"sub_directories,omitempty"`
+	Files          []string `json:"files,omitempty"`
+}
+
+func (d *Directory) InferDirInfo(provider *providers.Provider, model, systemPrompt string) error {
+	d.Mu.RLock()
+	if d.Info != nil {
+		d.Mu.RUnlock()
+		return nil
+	}
+
+	if systemPrompt == "" {
+		systemPrompt = DefaultInferPrompt
+	}
+
+	loggy.AddNew(loggy.PdLInfo, "generating Info...")
+	input := dirInferInput{
+		DirPath:        d.Path,
+		SubDirectories: slices.Sorted(maps.Keys(d.Children)),
+		Files:          d.Files,
+	}
+	d.Mu.RUnlock()
+
+	feed, err := json.Marshal(input)
+	if err != nil {
+		return err
+	}
+
 	req := providers.LlmRequest{
 		Provider: provider,
 		Model:    model,
 		Stream:   false,
 		Messages: []providers.LlmMessage{
-			{Role: "system", Content: query},
-			{Role: "user", Content: feed},
+			{Role: "system", Content: systemPrompt},
+			{Role: "user", Content: string(feed)},
 		},
 	}
 	sctx, cancel := context.WithTimeout(context.Background(), 600*time.Second)

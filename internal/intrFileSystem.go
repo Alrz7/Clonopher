@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 
 	"github.com/adrg/xdg"
-	"github.com/spf13/fileflow"
 )
 
 const (
@@ -39,7 +38,7 @@ func SetAppDir() (string, error) {
 func IsDir(path string) (bool, error) {
 	info, err := os.Stat(path)
 	if err != nil {
-		return false, loggy.Sayf("invalid path %q: %w", path, err)
+		return false, loggy.Sayf("invalid path %q: %v", path, err)
 	}
 	return info.IsDir(), nil
 }
@@ -47,9 +46,7 @@ func IsDir(path string) (bool, error) {
 func IsFile(path string) (bool, error) {
 	info, err := os.Stat(path)
 	if err != nil {
-		return false, loggy.Sayf("invalid path %q: %w", path, err)
-	} else if !fileflow.Exists(path) {
-		return false, loggy.Sayf("file <%v> is not defined or accessble!", path)
+		return false, loggy.Sayf("invalid path %q: %v", path, err)
 	}
 	return info.Mode().IsRegular(), nil
 }
@@ -114,7 +111,7 @@ func DefaultRoots() map[string]string {
 func PreparePaths(path string) (string, string, error) {
 	info, err := os.Stat(path)
 	if err != nil {
-		return "", "", loggy.Sayf("invalid path %q: %w", path, err)
+		return "", "", loggy.Sayf("invalid path %q: %v", path, err)
 	}
 	if info.IsDir() {
 		return path, filepath.Join(path, ConfigFileName), nil

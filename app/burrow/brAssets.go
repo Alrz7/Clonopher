@@ -150,7 +150,7 @@ func (db *Stdb) LockedCleanByCon(id string, asset *Asset, cons AssetStats) error
 		switch {
 		case err == nil:
 			if err := wastebasket.Trash(src); err != nil {
-				return loggy.Sayr("failed to move asset to trash: %w", err)
+				return loggy.Sayr("failed to move asset to trash: %v", err)
 			}
 		case errors.Is(err, fs.ErrNotExist):
 			break

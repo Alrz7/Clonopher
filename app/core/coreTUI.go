@@ -157,7 +157,7 @@ func StartPayloadTUI(
 		}
 
 		if err := t.error(); err != nil {
-			return nil, fmt.Errorf("start payload TUI: %w", err)
+			return nil, fmt.Errorf("start payload TUI: %v", err)
 		}
 
 		return nil, errors.New("payload TUI exited before initialization")

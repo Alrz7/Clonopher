@@ -100,6 +100,50 @@ func serve(payload *core.Payload) {
 	}()
 }
 
+type ServeAllFilesAsPayloadInput struct {
+	core.PayloadInput
+	// Assets shadows PayloadInput.Assets so directories alone form a valid
+	// input; the handler merges it into the embedded field before Generate.
+	Assets      []string `json:"assets,omitempty" jsonschema:"[OPTIONAL] Explicit asset file paths. Combined with the files found in directories into one payload."`
+	Directories []string `json:"directories" jsonschema:"[DIRECT] Directory paths whose files should be included in this payload. Only files directly inside each directory are included; subdirectories are not traversed."`
+}
+
+func ServeAllFilesAsPayload() func(
+	context.Context,
+	*mcp.CallToolRequest,
+	ServeAllFilesAsPayloadInput,
+) (*mcp.CallToolResult, ServeNewPayloadOutput, error) {
+
+	return func(
+		ctx context.Context,
+		ctr *mcp.CallToolRequest,
+		pi ServeAllFilesAsPayloadInput,
+	) (*mcp.CallToolResult, ServeNewPayloadOutput, error) {
+
+		for _, dir := range pi.Directories {
+			srcs, err := core.SelectFilesByPath(dir)
+			if err != nil {
+				return nil, ServeNewPayloadOutput{}, err
+			}
+			pi.Assets = append(pi.Assets, srcs...)
+		}
+		// the promoted Generate() reads the embedded Assets field, so merge
+		// the explicit (outer) assets into it
+		pi.PayloadInput.Assets = pi.Assets
+
+		payload, err := pi.Generate()
+		if err != nil {
+			return nil, ServeNewPayloadOutput{}, err
+		}
+
+		serve(payload)
+
+		return nil, ServeNewPayloadOutput{
+			Payload: ServedPayload{Id: payload.Status.Id, Name: payload.Status.Name},
+		}, nil
+	}
+}
+
 // ---------- options and config ----------
 
 type GetOptionsOutput struct {
@@ -403,7 +447,7 @@ type InspectRootEntry struct {
 }
 
 type InspectRootOutput struct {
-	Root    DirectoryInfo     `json:"root" jsonschema:"The inspected root directory."`
+	Root    DirectoryInfo      `json:"root" jsonschema:"The inspected root directory."`
 	Entries []InspectRootEntry `json:"entries" jsonschema:"Flat list of discovered descendant directories."`
 }
 

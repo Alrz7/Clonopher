@@ -29,7 +29,7 @@ func ExtractContent(r string) (string, error) {
 	var data map[string]any
 
 	if err := json.Unmarshal([]byte(r), &data); err != nil {
-		return "", fmt.Errorf("decode AI response: %w", err)
+		return "", fmt.Errorf("decode AI response: %v", err)
 	}
 
 	choices, ok := data["choices"].([]any)

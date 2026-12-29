@@ -13,11 +13,13 @@ type Payload struct {
 	Assets    burrow.Assets
 	Head      string
 	Dir       *burrow.Directory
-	Info      *ObjectInfo
+	Info      *Info
 	Providers providers.ProviderPack
 	Submit    bool
 	Commit    CommitFunc
 	Status    *Status
+	// Classifiers holds the relevant classifiers selected for this payload.
+	Classifiers *releventCls
 }
 type CommitFunc func(dst *burrow.Directory) error
 type Payloads struct {
@@ -51,8 +53,25 @@ type Classifier struct {
 	Instructions string                   `yaml:"instructions" koanf:"instructions"`
 	Brief        string                   `yaml:"brief" koanf:"brief"`
 	Criteria     map[string]*CstmCriteria `yaml:"criteria" koanf:"criteria"`
+	// Generate carries optional overrides for Clonopher's generative (LLM)
+	// steps; empty fields fall back to the built-in defaults.
+	Generate *ClsGenerate `yaml:"generate,omitempty" koanf:"generate"`
 	// AddRoots     bool                    `yaml:"add_roots_to_Criteria" koanf:"add_roots_to_criteria"`
 	// Power        float64                 `yaml:"-" koanf:"-"`
+}
+
+// ClsGenerate holds optional system-prompt overrides for the two LLM-driven
+// directory steps. Example in a .cls.yaml classifier:
+//
+//	generate:
+//	  infer_prompt: "..."   // describes an existing directory (InferDirInfo)
+//	  compose_prompt: "..." // proposes a new directory (NewDirectoryWithInfo)
+type ClsGenerate struct {
+	// InferPrompt overrides the prompt used to describe an existing directory.
+	InferPrompt string `yaml:"infer_prompt,omitempty" koanf:"infer_prompt"`
+	// ComposePrompt overrides the prompt used to propose a new directory's
+	// name and brief.
+	ComposePrompt string `yaml:"compose_prompt,omitempty" koanf:"compose_prompt"`
 }
 
 type CstmCriteria struct {
@@ -61,7 +80,7 @@ type CstmCriteria struct {
 	Action      Action `yaml:"-" koanf:"-"`
 }
 
-type ObjectInfo struct {
+type Info struct {
 	Description string            `json:"description"`
 	Options     internal.Envelope `json:"options"`
 }

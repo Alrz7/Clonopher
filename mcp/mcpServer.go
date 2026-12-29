@@ -21,7 +21,8 @@ func Setup() http.Handler {
 			Name: "serve_new_payload",
 			Description: "Generate and serve one payload. " +
 				"Assets are absolute file paths on this machine; Head is a root title " +
-				"or an absolute directory path from get_options; ActionPolicy is one of " +
+				"or an absolute directory path from get_options (a missing path is " +
+				"created); ActionPolicy is one of " +
 				"none, notify, copy, move. " +
 				"Serving runs in the background: the tool returns immediately with the " +
 				"payload id and name. Use wait_payloads or get_payload to follow it, " +
@@ -42,6 +43,27 @@ func Setup() http.Handler {
 				"Same asynchronous behavior and error handling as serve_new_payload.",
 		},
 		ServeMultiplePayloads(),
+	)
+
+	mcp.AddTool(
+		server,
+		&mcp.Tool{
+			Name: "serve_all_files_as_payload",
+			Description: "Generate and serve one payload from files inside multiple directories. " +
+				"Directories must be absolute paths on this machine. " +
+				"Accepts one or more directory paths. " +
+				"Hidden files and entries whose names start with '.' are excluded. " +
+				"Only files directly inside each directory are included; subdirectories are not traversed. " +
+				"Explicit asset file paths can also be provided alongside directories (assets is optional, directories alone are enough); all files are combined into a single payload. " +
+				"Head is a root title or an absolute directory path from get_options (a missing path is created); " +
+				"ActionPolicy is one of none, notify, copy, move. " +
+				"Serving runs in the background: the tool returns immediately with the " +
+				"payload id and name. Use wait_payloads or get_payload to follow it, " +
+				"list_payloads for an overview. " +
+				"Generation errors (bad paths, unknown policy) are returned immediately; " +
+				"runtime errors are recorded on the payload status.",
+		},
+		ServeAllFilesAsPayload(),
 	)
 
 	mcp.AddTool(

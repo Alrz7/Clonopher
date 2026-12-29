@@ -79,7 +79,7 @@ func (a ActMove) Move(p *Payload, dst *burrow.Directory) (reserve bool, err erro
 	p.ShiftNewInfof("options: %v", strings.Join(options, ","))
 
 	dstName := filepath.Base(dst.Path)
-	p.ShiftNewInfof("decided destination: [%v]", dstName)
+	p.ShiftNewInfof("decided destination: %v", dstName)
 
 	p.SetNext(dst)
 	return a.ActionBody.Reserve, nil

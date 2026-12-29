@@ -19,14 +19,16 @@ var (
 	loadedDefaultConfig = false
 	configPath          string
 	roots               string
+	src                 string
+	info                string
 	srcs                string
+	infos               string
 	Destination         string
+	policy              = internal.PlcNotify
+	env                 = "development"
+	port                = 6520
+	logLevel            string
 	// runMode             = internal.CliMode
-	policy   = internal.PlcNotify
-	env      = "development"
-	port     = 6520
-	infos    string
-	logLevel string
 )
 
 var rootCmd = &cobra.Command{
@@ -137,8 +139,8 @@ var cliCmd = &cobra.Command{
 
 		if Destination == "" {
 			if config.Default.App.DefaultRoot == "" {
-				return loggy.Say(`no destination root was selected, you have to set a root by affing flag -d or --dst <a valid root name in config file or a path
-				 or the root you want you file to be proccessed in or set a root-name as default by adding 'default_root' to app/ section inside your config.`)
+				return loggy.Say(`no destination root was selected, you have to set a root by adding flag -d or --destination <a valid root name in config file or a path
+				 or the root you want your file to be processed in or set a root-name as default by adding 'default_root' to app/ section inside your config.`)
 			} else {
 				ok, err := internal.IsDir(config.Default.App.DefaultRoot)
 				if ok {
@@ -165,9 +167,22 @@ var cliCmd = &cobra.Command{
 			}
 		}
 
-		payloads, err := ParseSources(srcs, infos, finalDstRoot, config.Default.App.ActionPolicy)
-		if err != nil {
-			return err
+		var payloads []*core.Payload
+
+		if config.Has(src) {
+			payload, err := AssembleInput([]string{src}, info, finalDstRoot, config.Default.App.ActionPolicy)
+			if err != nil {
+				return err
+			}
+			payloads = append(payloads, payload)
+		}
+
+		if config.Has(srcs) {
+			newPayloads, err := ParseSources(srcs, infos, finalDstRoot, config.Default.App.ActionPolicy)
+			if err != nil {
+				return err
+			}
+			payloads = append(payloads, newPayloads...)
 		}
 
 		done := make(chan struct{})
@@ -198,20 +213,37 @@ var cliCmd = &cobra.Command{
 }
 
 func setCliFlags() {
-	// CLI flags
 	flags := cliCmd.Flags()
 
+	// Single-source mode
 	flags.StringVarP(
-		&srcs, "src", "s", "",
-		"Comma-separated source file paths. use () for multiple files in a row e.g: src1,(src2.1,src2.2,...),src3,...",
+		&src,
+		"src",
+		"s",
+		"",
+		"Single source file path.",
 	)
 	flags.StringVarP(
-		&infos, "info", "i", "",
-		"Comma-separated descriptions corresponding to the source paths. Use '-' to skip a description.",
+		&info,
+		"info",
+		"i",
+		"",
+		"Optional description for the source file. Use '-' to skip.",
 	)
+
+	// Multiple-source mode
+	flags.StringVar(
+		&srcs, "src-group", "",
+		"Comma-separated source file paths. Use () for multiple files in a row, e.g: src1,(src2.1,src2.2),src3.",
+	)
+	flags.StringVar(
+		&infos, "info-group", "",
+		"Comma-separated descriptions corresponding to source paths. Use '-' to skip a description.",
+	)
+
 	flags.StringVarP(
-		&Destination, "dst", "d", "",
-		"destination Root for payload, should be a RootName from list or a path itself",
+		&Destination, "destination", "d", "",
+		"Destination root: a root name or an absolute directory path.",
 	)
 	flags.StringVarP(
 		&policy, "policy", "p", internal.PlcNotify,
@@ -219,7 +251,6 @@ func setCliFlags() {
 	)
 	flags.StringVarP(
 		&logLevel, "loglevel", "l", "",
-		"loglevel for cli: error, warn, info, all",
+		"Log level: error, warn, info, all.",
 	)
-
 }

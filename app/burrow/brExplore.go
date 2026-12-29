@@ -38,7 +38,9 @@ func (s *Directory) Explore() error {
 				}
 			}
 		} else {
-			s.addFileLocked(d.Name())
+			if d.Type().IsRegular() {
+				s.addFileLocked(d.Name())
+			}
 		}
 		return nil
 	})

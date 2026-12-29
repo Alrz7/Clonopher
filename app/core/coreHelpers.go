@@ -5,10 +5,10 @@ import (
 	"clonopher/app/config"
 	"clonopher/app/providers"
 	"clonopher/internal"
-	"clonopher/internal/helpers"
 	"clonopher/internal/loggy"
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -88,7 +88,7 @@ func (p PayloadInput) Generate() (*Payload, error) {
 	Payload := Payload{
 		Head:   p.Head,
 		Assets: assets,
-		Info: &ObjectInfo{
+		Info: &Info{
 			Description: p.Description,
 		},
 		Dir: dir,
@@ -212,21 +212,23 @@ func (p *Payload) SelectRelevantClassifiers(c *ClsConfig) (*releventCls, error) 
 	}
 
 	if len(relvs) == 0 {
-		var fallback = struct {
+		relvs = append(relvs, struct {
 			Cls   *Classifier
 			Power float64
-		}{Power: 1.0}
-
-		customDefault, ok := c.Classifiers[ClsDefault.Name]
-		if ok {
-			fallback.Cls = customDefault
-		} else {
-			fallback.Cls = &ClsDefault
-		}
-		relvs = append(relvs, fallback)
+		}{Cls: defaultClassifier(c), Power: 1.0})
 	}
 
 	return &relvs, nil
+}
+
+// payloadState is the structured state sent to the JEV model.
+type payloadState struct {
+	CurrentDirectory     string   `json:"current_directory"`
+	TargetFileName       string   `json:"target_file_name"`
+	TargetFileInfo       *Info    `json:"target_file_info,omitempty"`
+	CurrentDirectoryInfo string   `json:"current_directory_info,omitempty"`
+	RepresentativeFiles  []string `json:"representative_files,omitempty"`
+	ChildDirectories     []string `json:"child_directories,omitempty"`
 }
 
 func (p *Payload) GetState() string {
@@ -235,18 +237,48 @@ func (p *Payload) GetState() string {
 		p.Dir.Mu.RUnlock()
 	}()
 
-	infoOptions := helpers.InfoOptions{
-		&helpers.InfoOption{Info: `Current directory %v Target file: %v`, Options: []any{p.Dir.Path, p.Status.Name}},
-
-		&helpers.InfoOption{Info: `File Info: %v`, Options: []any{p.Info.Render()}},
-
-		&helpers.InfoOption{Info: `Current directory info: %v`, Options: []any{p.Dir.Info.Render()}},
-
-		&helpers.InfoOption{Info: `Representative files in current directory: %v`, Options: []any{p.Dir.Files}},
-
-		&helpers.InfoOption{Info: `Available child directories (sub-directories): %v`, Options: []any{slices.Sorted(maps.Keys(p.Dir.Children))}},
+	state := payloadState{
+		CurrentDirectory:    p.Dir.Path,
+		TargetFileName:      p.Status.Name,
+		TargetFileInfo:      p.Info,
+		RepresentativeFiles: p.Dir.Files,
+		ChildDirectories:    slices.Sorted(maps.Keys(p.Dir.Children)),
 	}
-	return infoOptions.ConcatIfExists()
+	if p.Dir.Info != nil {
+		state.CurrentDirectoryInfo = p.Dir.Info.Brief
+	}
+
+	b, err := json.Marshal(state)
+	if err != nil {
+		// fall back to a plain labeled summary; state structs are plain data,
+		// so this should never happen in practice
+		return fmt.Sprintf("current directory: %v, target file: %v", state.CurrentDirectory, state.TargetFileName)
+	}
+	return string(b)
+}
+
+// defaultClassifier returns the user's "Default" classifier if configured,
+// otherwise the built-in ClsDefault.
+func defaultClassifier(c *ClsConfig) *Classifier {
+	if custom, ok := c.Classifiers[ClsDefault.Name]; ok {
+		return custom
+	}
+	return &ClsDefault
+}
+
+// topClassifier returns the highest-power relevant classifier, or nil.
+func topClassifier(rs *releventCls) *Classifier {
+	if rs == nil {
+		return nil
+	}
+	var top *Classifier
+	var best float64
+	for _, r := range *rs {
+		if r.Cls != nil && r.Power > best {
+			best, top = r.Power, r.Cls
+		}
+	}
+	return top
 }
 
 func (p *Payload) SetNext(next *burrow.Directory) {
@@ -282,16 +314,19 @@ func (p *Payload) SubmitDestination() error {
 
 func ApplyDefaultPolicy(assets burrow.Assets, actionPolicy string) (submit bool, commit CommitFunc, err error) {
 	switch actionPolicy {
-	case internal.PlcNone:
-		// dry run: decide a destination but never submit or commit
+	// dry run: decide a destination but never submit or commit
 	case internal.PlcCopy:
 		submit = true
 		commit = assets.CopyAll
+		
 	case internal.PlcMove:
 		submit = true
 		commit = assets.MoveAll
+
+	case internal.PlcNone:
 	case internal.PlcNotify:
-		submit = true
+		submit = false
+
 	default:
 		return false, nil, loggy.Sayf("unknown action policy %q, expected none, copy, move or notify", actionPolicy)
 	}
@@ -311,4 +346,21 @@ func CheckSelectedPolicys(assets burrow.Assets, submit *bool, commit, actionPoli
 	default:
 		return ApplyDefaultPolicy(assets, actionPolicy)
 	}
+}
+
+func SelectFilesByPath(path string) ([]string, error) {
+	ok, err := internal.IsDir(path)
+	if !ok {
+		if err != nil {
+			return nil, err
+		}
+		return nil, loggy.Sayf("path [%v] was not valid or dedicated to a Directory!", path)
+	}
+	dir := burrow.New(path)
+	err = dir.Explore()
+	if err != nil {
+		return nil, err
+	}
+
+	return dir.Files, nil
 }

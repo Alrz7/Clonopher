@@ -16,18 +16,6 @@ func (cls *Classifier) Apply(p *Payload, req *providers.JevRequest) error {
 	for key, crt := range cls.Criteria {
 		criteria[key] = crt.Description
 	}
-	// if cls.AddRoots {
-	// 	for rootName, root := range p.Dir.Children {
-	// 		infoOptions := helpers.InfoOptions{
-	// 			&helpers.InfoOption{Info: `name: %v`, Options: []any{rootName}},
-	// 			&helpers.InfoOption{Info: `path: %v`, Options: []any{root.Path}},
-	// 			&helpers.InfoOption{Info: `info: %v`, Options: []any{root.Info.Render()}},
-	// 			&helpers.InfoOption{Info: `files existing here: %v`, Options: []any{root.Files}},
-	// 		}
-	// 		info := infoOptions.ConcatIfExists()
-	// 		criteria[rootName] = info
-	// 	}
-	// }
 
 	q.Criteria = criteria
 	req.Questions[cls.Name] = q
@@ -40,14 +28,6 @@ func (cls *Classifier) Resolve(p *Payload, ac *Actions, resp *providers.JevRespo
 		return loggy.Sayf("answer not found or the given Key was wrong")
 	}
 
-	// Next, ok := p.Dir.Children[answer.Choice]
-	// if ok {
-	// 	action := ActMove{
-	// 		Dst:        Next,
-	// 		ActionBody: DefActMove,
-	// 	}
-	// 	ac.Set(&action, power)
-	// }
 	crt, ok := cls.Criteria[answer.Choice]
 	if !ok {
 		return loggy.Sayf("Criteria %v was not found!", answer.Choice)

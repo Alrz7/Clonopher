@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-func (i *ObjectInfo) Render() string {
+func (i *Info) Render() string {
 	if i == nil {
 		return ""
 	}
@@ -36,7 +36,7 @@ func parseProposal(content string) (*NewDirectoryProposal, error) {
 	var p NewDirectoryProposal
 
 	if err := json.Unmarshal([]byte(content), &p); err != nil {
-		return nil, fmt.Errorf("decode directory proposal: %w", err)
+		return nil, fmt.Errorf("decode directory proposal: %v", err)
 	}
 
 	p.Name = strings.TrimSpace(p.Name)
@@ -56,45 +56,34 @@ func parseProposal(content string) (*NewDirectoryProposal, error) {
 	return &p, nil
 }
 
-func (p *Payload) NewDirectoryWithInfo() error {
-	// path := p.Dir.Path
-	// p.Dir.InfMu.Lock()
-	// defer p.Dir.InfMu.Unlock()
-	// if p.Dir.Path != path {
-	// 	return nil
-	// } each call has its own parameter like diferent file infos and data; so each call creates a new Directories on the parrent Directory
-	// therefor we may not need a mutex for this.
-
-	p.Dir.Mu.RLock()
-	oldPath := p.Dir.Path
-	loggy.AddNewf(loggy.PdLInfo, "generating Info...")
-	feed := helpers.InfoOptions{
-		&helpers.InfoOption{Info: `file-name: %v`, Options: []any{p.Status.Name}},
-		&helpers.InfoOption{Info: `file-info: %v`, Options: []any{p.Info.Render()}},
-		&helpers.InfoOption{Info: `parentDir-path: %v`, Options: []any{p.Dir.Path}},
-		&helpers.InfoOption{Info: `sub-dirs: %v`, Options: []any{slices.Collect(maps.Keys(p.Dir.Children))}},
-		&helpers.InfoOption{Info: `dir-files: %v`, Options: []any{p.Dir.Files}},
-	}.ConcatIfExists()
-	p.Dir.Mu.RUnlock()
-
-	query := `You are Clonopher's directory metadata composer.
+// defaultComposePrompt is the built-in system prompt for NewDirectoryWithInfo.
+// A classifier's Generate.ComposePrompt overrides it when set.
+const defaultComposePrompt = `You are Clonopher's directory metadata composer.
 
 A new directory is being created to organize a target file.
 Generate a useful, reusable brief describing the directory's intended
-purpose & a meaningfull name for new directory. This brief will help classify files into this directory in
-the future.
+purpose and a meaningful name for the new directory. This brief will help
+classify files into this directory in the future.
+
+The user message is a JSON object with this evidence:
+- target_file_name: the file being organized.
+- target_file_info: its description, the primary evidence.
+- parent_dir_path: the directory the new one will live under.
+- sub_directories: existing child directories of the parent.
+- existing_files: representative files inside the parent.
 
 Evidence priority:
-1. file-info is the primary source for understanding the target file's
-   subject and purpose. Preserve its meaning and use it as the main
-   basis for defining the directory's purpose.
-2. Use file-name as a secondary clue, especially when file-info is absent
-   or incomplete.
-3. Use dir-path, sub-dirs, and dir-files only as additional context.
-   Names alone do not prove what files contain or what directories are for.
+1. target_file_info is the primary source for understanding the target
+   file's subject and purpose. Preserve its meaning and use it as the
+   main basis for defining the directory's purpose.
+2. Use target_file_name as a secondary clue, especially when
+   target_file_info is absent or incomplete.
+3. Use parent_dir_path, sub_directories, and existing_files only as
+   additional context. Names alone do not prove what files contain or
+   what directories are for.
 
 Writing requirements:
-- Write 40–70 words in 2–4 complete sentences.
+- Write 40-70 words in 2-4 complete sentences.
 - Describe the directory's intended purpose, subject, and the kinds of
   related resources that would reasonably belong there.
 - Make the description broad enough to accommodate related future files,
@@ -126,13 +115,62 @@ Output exactly one valid JSON object with these fields:
 }
 Return JSON only. Do not include Markdown, headings, or explanations.`
 
+// composeInput is the structured user input sent to the LLM by
+// NewDirectoryWithInfo.
+type composeInput struct {
+	TargetFileName string   `json:"target_file_name"`
+	TargetFileInfo *Info    `json:"target_file_info,omitempty"`
+	ParentDirPath  string   `json:"parent_dir_path"`
+	SubDirectories []string `json:"sub_directories,omitempty"`
+	ExistingFiles  []string `json:"existing_files,omitempty"`
+}
+
+// inferSystemPrompt returns the system prompt for InferDirInfo: the default
+// classifier's Generate.InferPrompt override, or the built-in default.
+// Inference runs before classifiers are selected, so the default classifier
+// governs it.
+func (p *Payload) inferSystemPrompt() string {
+	if cls := defaultClassifier(&ExistingCls); cls.Generate != nil && cls.Generate.InferPrompt != "" {
+		return cls.Generate.InferPrompt
+	}
+	return burrow.DefaultInferPrompt
+}
+
+// composeSystemPrompt returns the system prompt for NewDirectoryWithInfo:
+// the top relevant classifier's Generate.ComposePrompt override, or the
+// built-in default.
+func (p *Payload) composeSystemPrompt() string {
+	if cls := topClassifier(p.Classifiers); cls != nil && cls.Generate != nil && cls.Generate.ComposePrompt != "" {
+		return cls.Generate.ComposePrompt
+	}
+	return defaultComposePrompt
+}
+
+func (p *Payload) NewDirectoryWithInfo() error {
+	p.Dir.Mu.RLock()
+	oldPath := p.Dir.Path
+	input := composeInput{
+		TargetFileName: p.Status.Name,
+		TargetFileInfo: p.Info,
+		ParentDirPath:  p.Dir.Path,
+		SubDirectories: slices.Sorted(maps.Keys(p.Dir.Children)),
+		ExistingFiles:  p.Dir.Files,
+	}
+	p.Dir.Mu.RUnlock()
+
+	loggy.AddNewf(loggy.PdLInfo, "generating Info...")
+	feed, err := json.Marshal(input)
+	if err != nil {
+		return err
+	}
+
 	req := providers.LlmRequest{
 		Provider: p.Providers.LlmProvider,
 		Model:    p.Providers.LlmModel,
 		Stream:   false,
 		Messages: []providers.LlmMessage{
-			{Role: "system", Content: query},
-			{Role: "user", Content: feed},
+			{Role: "system", Content: p.composeSystemPrompt()},
+			{Role: "user", Content: string(feed)},
 		},
 	}
 	sctx, cancel := context.WithTimeout(context.Background(), 600*time.Second)

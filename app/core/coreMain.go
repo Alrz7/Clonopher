@@ -31,7 +31,7 @@ func (p *Payload) Serve() (string, error) {
 		if p.Dir.Info == nil {
 			p.Dir.Mu.RUnlock()
 			p.SetState(PayloadStateInferring)
-			err := p.Dir.InferDirInfo(p.Providers.LlmProvider, p.Providers.LlmModel)
+			err := p.Dir.InferDirInfo(p.Providers.LlmProvider, p.Providers.LlmModel, p.inferSystemPrompt())
 			if err != nil {
 				return false, err
 			}
@@ -52,6 +52,7 @@ func (p *Payload) Serve() (string, error) {
 			if err != nil {
 				return false, err
 			}
+			p.Classifiers = releventClassifiers
 			p.LogRelevents(releventClassifiers)
 		}
 

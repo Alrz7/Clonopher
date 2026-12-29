@@ -2,9 +2,9 @@ package burrow
 
 import (
 	"clonopher/app/config"
-	"clonopher/internal"
 	"clonopher/internal/loggy"
 	"maps"
+	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -99,26 +99,32 @@ func (d *Directory) SetAsRoot(title string) error {
 }
 
 func NewRoot(title, path string) (*Directory, error) {
-	ok, err := internal.IsDir(path)
-	if ok {
-		head := New(path)
-		head.Submited = true
-		err = head.SetAsRoot(title)
-		if err != nil {
-			return nil, err
+	info, err := os.Stat(path)
+	head := New(path)
+	if err != nil {
+		switch {
+		case os.IsNotExist(err):
+			err := head.Submit()
+			if err != nil {
+				return nil, err
+			}
+		default:
+			return nil, loggy.Sayf("invalid path %q: %v", path, err)
 		}
-		err := head.ExploreByDepth(config.Default.App.RootExploringDepth)
-		if err != nil {
-			return nil, err
-		}
-		return head, nil
-	} else {
-		if err != nil {
-			return nil, err
-		} else {
-			return nil, loggy.Say("head path is not valid, is it a file?!")
-		}
+	} else if !info.IsDir() {
+		return nil, loggy.Sayf("invalid path %q is not a valid directory", path)
 	}
+
+	head.Submited = true
+	err = head.SetAsRoot(title)
+	if err != nil {
+		return nil, err
+	}
+	err = head.ExploreByDepth(config.Default.App.RootExploringDepth)
+	if err != nil {
+		return nil, err
+	}
+	return head, nil
 }
 
 func GetFromRoots(title string) (*Directory, bool) {
