@@ -1,0 +1,37 @@
+# Clonopher
+
+> Clonopher is a context-aware file organizer powered by Go and Jev. It
+> decides where files should live using directory structure, file content,
+> and configurable classifiers. It runs as a CLI, an HTTP API, and an MCP
+> server so AI agents can organize files directly.
+
+Agent entry point: [SKILL.md](SKILL.md). Full merged documentation:
+[llms-full.txt](llms-full.txt).
+
+## Docs
+
+- [Documentation index](docs/index.md): navigation for humans, agents, and contributors.
+- [Getting started](docs/getting-started.md): install, configure, first payload.
+- [Configuration](docs/configuration.md): config file layout, providers, retry, classifiers, actions.
+
+## Concepts
+
+- [Architecture](docs/concepts/architecture.md): payloads, Jev, roots, global map, code layout.
+- [Payload lifecycle](docs/concepts/payload-lifecycle.md): states, cancellation, status.
+- [Action policies](docs/concepts/action-policies.md): none, notify, copy, move.
+- [Classification](docs/concepts/classification.md): classifiers, criteria, weighted decisions.
+- [Content extraction](docs/concepts/content-extraction.md): how file content becomes an inferred description.
+
+## MCP
+
+- [Overview](docs/mcp/overview.md): the MCP server, endpoint, transport.
+- [Setup](docs/mcp/setup.md): connecting a client to a running server.
+- [Tools reference](docs/mcp/tools-reference.md): every tool's inputs, outputs, side effects, errors.
+- [Workflows](docs/mcp/workflows.md): tool combinations for common goals.
+- [Examples](docs/mcp/examples.md): concrete request/response examples.
+- [Troubleshooting](docs/mcp/troubleshooting.md): common failures and fixes.
+
+## Development
+
+- [Contributing](docs/development/contributing.md): build, test, conventions.
+- [Extending Clonopher](docs/development/extending-clonopher.md): classifiers, actions, providers, new MCP tools.

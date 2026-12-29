@@ -41,9 +41,9 @@ func (d *Directory) readHelperFileLocked() error {
 			return err
 		}
 
-		if filepath.Clean(inf.Path) != filepath.Clean(d.Path) {
-			loggy.AddNewf(loggy.PdLWarn, "helper file's path %v does NOT match the Directory its placed in %v", inf.Path, d.Path)
-		}
+		// if filepath.Clean(inf.Path) != filepath.Clean(d.Path) {
+		// 	loggy.AddNewf(loggy.PdLWarn, "helper file's path %v does NOT match the Directory its placed in %v", inf.Path, d.Path)
+		// }
 		d.setInfoLocked(&inf)
 	}
 	return nil
@@ -80,7 +80,7 @@ type dirInferInput struct {
 	Files          []string `json:"files,omitempty"`
 }
 
-func (d *Directory) InferDirInfo(provider *providers.Provider, model, systemPrompt string) error {
+func (d *Directory) InferDirInfo(ctx context.Context, provider *providers.Provider, model, systemPrompt string) error {
 	d.Mu.RLock()
 	if d.Info != nil {
 		d.Mu.RUnlock()
@@ -113,7 +113,7 @@ func (d *Directory) InferDirInfo(provider *providers.Provider, model, systemProm
 			{Role: "user", Content: string(feed)},
 		},
 	}
-	sctx, cancel := context.WithTimeout(context.Background(), 600*time.Second)
+	sctx, cancel := context.WithTimeout(ctx, 6*time.Minute)
 	defer cancel()
 	resp, err := req.SendTo(sctx, req.Model)
 	if err != nil {

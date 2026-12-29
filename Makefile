@@ -4,7 +4,12 @@ MAIN_PACKAGE ?= .
 BUILD_DIR ?= bin
 GOARCH ?= amd64
 
-.PHONY: build build-all build-linux build-windows build-macos clean help
+.PHONY: build build-all build-linux build-windows build-macos clean help docs-full
+
+# Regenerate llms-full.txt by merging all docs.
+docs-full:
+	@for f in docs/index.md docs/getting-started.md docs/configuration.md docs/concepts/*.md docs/mcp/*.md docs/development/*.md; do printf '\n---\n\n# %s\n\n' "$$f"; cat "$$f"; done > llms-full.txt
+	@echo "llms-full.txt regenerated"
 
 # Build for all supported operating systems.
 build: build-all

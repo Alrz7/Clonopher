@@ -24,7 +24,7 @@ func (c *Config) SetDefaultValues(AppConfigDir string) {
 	}
 	c.App = &App{
 		Env:              "Development",
-		Version:          "v0.2.0",
+		Version:          "v0.1.3",
 		AppConfigDir:     AppConfigDir,
 		Roots:            defaultRoots,
 		DefaultRoot:      "",

@@ -14,8 +14,22 @@ type Provider struct {
 	Retry       loggy.Retryer `koanf:"retry"`
 	QaLimit     int           `koanf:"question_limit"`
 	CrtLimit    int           `koanf:"criteria_limit"`
+	// InputLimit caps how much extracted file content (in characters, per
+	// file) is fed to the LLM when payload info is inferred from content.
+	// Lower it for weaker models; see MinInputLimit.
+	InputLimit int `koanf:"input_limit"`
 	// AdditionalHeaders map[string]string `koanf:"headers"`
 }
+
+const (
+	// DefaultInputLimit fits headings plus a few meaningful chunks of a
+	// typical document.
+	DefaultInputLimit = 1500
+	// MinInputLimit is the smallest useful content budget: below it the
+	// extracted text is smaller than the per-file wrapper, so the LLM would
+	// mostly be working from filenames alone.
+	MinInputLimit = 300
+)
 
 type ProviderPack struct {
 	JevProvider *Provider

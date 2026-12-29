@@ -4,6 +4,7 @@ import (
 	"clonopher/app/burrow"
 	"clonopher/app/providers"
 	"clonopher/internal"
+	"context"
 	"sync"
 )
 
@@ -20,6 +21,9 @@ type Payload struct {
 	Status    *Status
 	// Classifiers holds the relevant classifiers selected for this payload.
 	Classifiers *releventCls
+
+	Ctx    context.Context
+	Cancel context.CancelFunc
 }
 type CommitFunc func(dst *burrow.Directory) error
 type Payloads struct {
@@ -36,6 +40,15 @@ func (db *Payloads) Insert(p *Payload) {
 	db.Mu.Lock()
 	defer db.Mu.Unlock()
 	db.All[p.Status.Id] = p
+}
+
+// Remove drops a payload from the database, used when generation fails
+// after the payload was already inserted (e.g. Info inference errors), so
+// a payload that never gets served does not linger in the db.
+func (db *Payloads) Remove(id string) {
+	db.Mu.Lock()
+	defer db.Mu.Unlock()
+	delete(db.All, id)
 }
 
 type ClsConfig struct {

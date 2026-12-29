@@ -1,0 +1,1080 @@
+
+---
+
+# docs/index.md
+
+# Clonopher Documentation
+
+Clonopher is a context-aware file organizer powered by Go and Jev. It decides
+where your files should live using directory structure, file content, and
+configurable classifiers — not just filenames or extensions.
+
+## For humans
+
+| Doc | What it covers |
+| --- | --- |
+| [Getting started](getting-started.md) | Install, configure, first payload via CLI or API |
+| [Configuration](configuration.md) | Config file layout, providers, retry, classifiers, actions |
+| [Architecture](concepts/architecture.md) | How payloads, Jev, roots, and the global map fit together |
+| [Payload lifecycle](concepts/payload-lifecycle.md) | States a payload moves through |
+| [Action policies](concepts/action-policies.md) | `none`, `notify`, `copy`, `move` |
+| [Classification](concepts/classification.md) | Classifiers, criteria, weighted decisions |
+| [Content extraction](concepts/content-extraction.md) | How file content becomes an inferred description |
+
+## For AI agents
+
+| Doc | What it covers |
+| --- | --- |
+| [../SKILL.md](../SKILL.md) | Agent entry point: what Clonopher is and how to use it |
+| [MCP overview](mcp/overview.md) | The MCP server, endpoint, and transport |
+| [MCP setup](mcp/setup.md) | Connecting a client to a running Clonopher |
+| [MCP tools reference](mcp/tools-reference.md) | Every tool: inputs, outputs, side effects, errors |
+| [MCP workflows](mcp/workflows.md) | Tool combinations for common goals |
+| [MCP examples](mcp/examples.md) | Concrete request/response examples |
+| [MCP troubleshooting](mcp/troubleshooting.md) | Common failures and how to read them |
+
+Machine-readable indexes: [llms.txt](../llms.txt) (short, linked) and
+[llms-full.txt](../llms-full.txt) (everything merged).
+
+## For contributors
+
+| Doc | What it covers |
+| --- | --- |
+| [Contributing](development/contributing.md) | Build, test, and repo conventions |
+| [Extending Clonopher](development/extending-clonopher.md) | Classifiers, actions, providers |
+
+---
+
+# docs/getting-started.md
+
+# Getting started
+
+## Install
+
+Clonopher is a single Go binary. Build it from source:
+
+```bash
+git clone https://github.com/Alrz7/Clonopher
+cd Clonopher
+go build -o clonopher .
+```
+
+Cross-platform builds (Linux, Windows, macOS) are provided by the Makefile:
+
+```bash
+make build        # all three platforms into bin/
+make build-linux  # just Linux
+```
+
+## Configure
+
+Clonopher looks for its config in the application config directory
+(`~/.config/clonopher/clonopher.config.yaml` on Linux). A minimal config:
+
+```yaml
+app:
+  roots:
+    Downloads: /home/user/Downloads
+    Documents: /home/user/Documents
+  default_root: /home/user/Downloads
+  action_policy: notify
+
+api:
+  port: 6520
+
+jev_providers:
+  active_provider: my-jev
+  active_model: my-jev-model
+  all:
+    my-jev:
+      url: http://localhost:20128/v1/systemone
+      api_key: "Bearer sk-..."
+
+llm_providers:
+  active_provider: my-llm
+  active_model: my-llm-model
+  all:
+    my-llm:
+      url: https://api.example.com/v1
+      api_key: "Bearer sk-..."
+```
+
+See [configuration.md](configuration.md) for the full layout including retry
+behavior, classifiers, and actions.
+
+## First run: CLI
+
+```bash
+clonopher -c ./config.yaml cli \
+  --src "/home/user/Downloads/report.pdf" \
+  --info "quarterly report" \
+  --dst Downloads \
+  --policy copy
+```
+
+Clonopher classifies the file, Jev picks a destination inside the root, and
+the file is copied there. The CLI needs a real terminal (it renders a live
+payload view).
+
+## First run: API + MCP
+
+```bash
+clonopher -c ./config.yaml api --port 6520
+```
+
+This serves:
+
+- the HTTP API under `/api/v1/...` (see the README),
+- an embedded web UI,
+- the MCP server at `/mcp` (see [mcp/overview.md](mcp/overview.md)).
+
+Point any MCP client at `http://localhost:6520/mcp` and you can organize
+files by calling the tools directly — see [mcp/setup.md](mcp/setup.md).
+
+## What just happened
+
+1. The payload was generated: assets, destination head, description, policy.
+2. A background worker explored the destination tree and inferred directory
+   descriptions where missing.
+3. Jev selected relevant classifiers and decided a destination directory.
+4. The payload was submitted (destination folder + `.clonopher.yaml` helper)
+   and the action policy applied (copy/move/notify).
+5. Final state: `completed` (or `failed` / `cancelled`).
+
+Details: [concepts/payload-lifecycle.md](concepts/payload-lifecycle.md).
+
+---
+
+# docs/configuration.md
+
+# Configuration
+
+Clonopher loads its config from the application config directory by default
+(`~/.config/clonopher/clonopher.config.yaml` on Linux). Override with
+`-c / --config` (a file path or a directory containing
+`clonopher.config.yaml`).
+
+Top-level sections:
+
+```yaml
+app:              # roots, defaults, policy, env, upload dir
+api:              # HTTP/MCP server port
+jev_providers:    # decision provider pool + active selection
+llm_providers:    # language-model provider pool + active selection
+cli:              # CLI log level
+```
+
+## app
+
+| Key | Meaning |
+| --- | --- |
+| `roots` | Friendly root name → absolute directory path. |
+| `default_root` | Destination used when no `--dst` is given (path or root name). |
+| `default_upload_dir` | Where API-uploaded files are staged. |
+| `action_policy` | Default policy: `none`, `notify`, `copy`, `move`. |
+| `env` | Application environment (e.g. `development`). |
+| `root_exploring_depth` | How deep root exploration goes. |
+| `run_mode` | Runtime mode (`api` for server mode). |
+
+## Providers (jev_providers / llm_providers)
+
+Two roles, two pools:
+
+- **Jev providers** answer decision questions (which classifiers are
+  relevant, which destination fits).
+- **LLM providers** generate text (directory descriptions, payload
+  descriptions from file content).
+
+```yaml
+jev_providers:
+  all:
+    my-jev:
+      url: http://localhost:20128/v1/systemone
+      api_key: "Bearer sk-..."
+      models: [model-a, model-b]
+      active_model: model-a
+      question_limit: 25      # max questions per Jev request
+      criteria_limit: 40      # max criteria per Jev request
+      retry:
+        max_atempt: 3
+        delay: 5s
+        retryables: [httpDoError, networkConn, dnsResolution, connRefused,
+                     connReset, connTimeout, tlsShake, timeout, rateLimited,
+                     unavailable, internalServer]
+  active_provider: my-jev
+  active_model: model-a
+```
+
+Field notes:
+
+- `question_limit` / `criteria_limit` cap oversized requests; Clonopher
+  reduces large sets in rounds instead of panicking.
+- `retry.retryables` are typed error classes (`loggy.ErTp`); transient ones
+  (502/503, connection resets, timeouts, rate limits) should be listed so a
+  hiccup does not kill the payload on the first attempt.
+- `input_limit` (LLM providers) caps extracted file content in characters
+  per file when a payload description is inferred from content. Default
+  `1500`; anything below `300` is rejected at generation time.
+- A provider-level `retryer` on the pool (`jev_providers.retryer`) applies
+  to the whole pool.
+
+## Classifiers
+
+Classifier files live in `<config dir>/classifiers/*.cls.yaml`. Each
+classifier owns:
+
+```yaml
+type: qa            # Jev question type
+instructions: ...   # what this classifier judges
+brief: ...          # short description shown to Jev
+criteria:
+  by_title:
+    description: ...
+    action: ByTitle   # action instance title
+generate:
+  infer_prompt: ...   # overrides the LLM prompt that describes an
+  compose_prompt: ... # existing directory / proposes a new one
+```
+
+See [concepts/classification.md](concepts/classification.md).
+
+## Actions
+
+Action files live in `<config dir>/actions/*.act.yaml` and define reusable
+filesystem actions (copy, move, notify variants) that classifiers reference
+by title. See [development/extending-clonopher.md](development/extending-clonopher.md).
+
+## Helper files
+
+Every directory Clonopher submits gets a `.clonopher.yaml` helper file
+describing it. Descriptions inferred by the LLM are stored there and reused
+by later payloads, so directory knowledge accumulates across runs.
+
+---
+
+# docs/concepts/action-policies.md
+
+# Action policies
+
+The action policy decides what happens to files after the destination is
+chosen. Four policies exist (`internal.Plc*`):
+
+| Policy | What happens |
+| --- | --- |
+| `none` | Dry run: the payload is classified and a destination is decided, but nothing is submitted and no file is moved or copied. |
+| `notify` | Submits the destination (creates the chosen folder and its `.clonopher.yaml` helper) but copies and moves nothing; source files stay in place. |
+| `copy` | Submits the destination and copies all assets into it. |
+| `move` | Submits the destination and moves all assets into it. |
+
+## Choosing one
+
+- Per payload: the `actionPolicy` field of `PayloadInput` (MCP tools, API
+  requests) or `--policy` (CLI).
+- Default: `app.action_policy` in the config; an unknown value is rejected
+  at generation time rather than silently skipped.
+
+## Examples
+
+Given `Downloads/report.pdf` and destination root `Documents`:
+
+- `move` → `report.pdf` ends up inside the chosen folder under `Documents`;
+  it no longer exists in `Downloads`.
+- `copy` → same folder, but the original stays in `Downloads`.
+- `notify` → the folder and helper file appear under `Documents`; the file
+  itself is untouched in `Downloads`.
+- `none` → nothing on disk changes; you only learn where it *would* go.
+
+`notify` is the safe default for experimentation: you get the decision
+structure without touching your files.
+
+---
+
+# docs/concepts/architecture.md
+
+# Architecture
+
+```text
+             CLI                          HTTP API / MCP
+              \                            /
+               +-------- Payloads --------+
+                            |
+                     Worker / Serve
+                            |
+              +-------------+-------------+
+              |                           |
+        Jev decision core           Directory context
+              |                     Root → Directories
+      Relevant classifiers          Per-Root Global Map
+       Weighted decisions                  |
+              +-------------+-------------+
+                            |
+                     Filesystem action
+                            |
+                  Continue or complete
+```
+
+## Pieces
+
+- **Payload** — one unit of work: assets (files), a head (destination root
+  or directory), a description, an action policy, and optional provider
+  overrides. Created by `PayloadInput.Generate()`, executed by
+  `Payload.Serve()`.
+- **Root** — a named directory from `app.roots`. Each root owns a shared
+  **global map** of directories Clonopher has already explored, so concurrent
+  payloads reuse discovered context instead of re-exploring.
+- **Directory** — a node in the tree under a root. Carries an optional
+  `DirInfo` (name, brief) inferred by the LLM and persisted as a
+  `.clonopher.yaml` helper file.
+- **Jev** — the decision core. It answers structured questions: which
+  classifiers are relevant for this payload, and which destination directory
+  fits best. Oversized question/criteria sets are split losslessly and
+  reduced in rounds (`ComparedSend`).
+- **Classifiers** — user-defined judgment units (`.cls.yaml`), each with
+  instructions, a brief, and criteria that map to actions.
+- **Workers** — payloads run concurrently in the background (CLI or
+  API/MCP mode); each moves through the [lifecycle states](payload-lifecycle.md).
+
+## Two providers, two jobs
+
+- **Jev provider**: fast, decision-shaped calls (questions → answers).
+- **LLM provider**: text generation — describing directories, and inferring
+  payload descriptions from extracted file content when none was provided.
+
+Both are configurable pools with per-pool retry policies
+(see [configuration.md](../configuration.md)).
+
+## Code layout
+
+```text
+.
+├── api/                  # HTTP routes + handlers (mounts the MCP server)
+├── app/
+│   ├── burrow/           # Directory tree, roots, global map
+│   ├── config/           # Config types and loading
+│   ├── core/             # Payload generation, serve loop, status, TUI
+│   ├── providers/        # Jev + LLM provider types, HTTP transport, retry
+│   ├── readfile/         # File content extraction + LLM analysis
+│   └── appConfig.go      # Cobra commands (cli, api) and flags
+├── internal/
+│   ├── fileSystem/       # Filesystem helpers, staging
+│   ├── loggy/            # Logging, typed errors, retryer
+│   └── ...
+├── mcp/                  # MCP server: tools + handlers
+└── ext/client/           # Embedded web UI (Vite/React)
+```
+
+---
+
+# docs/concepts/classification.md
+
+# Classification
+
+Classification is how Clonopher decides *what* to do with a payload beyond
+picking a directory: which criteria apply and which actions they trigger.
+
+## Classifiers
+
+A classifier is a `.cls.yaml` file in `<config dir>/classifiers/`. It holds:
+
+- `instructions` — what this classifier judges (asked to Jev as a question),
+- `brief` — a short label Jev sees when selecting relevant classifiers,
+- `criteria` — named decision outcomes, each bound to an action by title,
+- `generate` — optional LLM prompt overrides for the two generative steps
+  (describing an existing directory, proposing a new one).
+
+There is always a built-in `Default` classifier; a user-defined `Default` in
+config replaces it.
+
+## Flow
+
+1. **Selection**: Jev receives the payload's working state (current
+   directory, target file, representative files, child directories) plus the
+   briefs of all classifiers, and picks the relevant ones
+   (`selecting_classifiers`).
+2. **Questions**: each selected classifier's instructions become Jev
+   questions; answers map to criteria.
+3. **Actions**: each chosen criterion triggers its bound action instance
+   (from `<config dir>/actions/*.act.yaml`), e.g. copy, move, notify.
+
+## Oversized sets
+
+Jev requests are capped by the provider's `question_limit` / `criteria_limit`
+(defaults exist per provider). When a set is too large, Clonopher splits it
+losslessly (sorted keys, nothing dropped) and reduces in rounds using
+anchor-relative scores, keeping the top-K globally rather than per batch.
+
+## Customization
+
+See [development/extending-clonopher.md](../development/extending-clonopher.md)
+for writing classifiers and actions.
+
+---
+
+# docs/concepts/content-extraction.md
+
+# Content extraction
+
+When a payload has no description, Clonopher infers one from the assets'
+actual content (`app/readfile/`). This is what makes "organize my files"
+work without the caller writing descriptions by hand.
+
+## Pipeline
+
+1. **Validate**: the LLM provider's `input_limit` (characters per file) must
+   be set or default (`1500`); below the minimum (`300`) generation fails
+   with a clear message.
+2. **Extract** per file:
+   - Documents (pdf, docx, odt, xlsx, pptx, html, epub) go through tabula's
+     pure-Go path: headings plus meaningful chunks as markdown.
+   - Plain text extensions are read raw.
+   - Unknown extensions get a binary sniff (NUL bytes + non-printable
+     share) — text-like files are kept, clearly binary ones are marked.
+3. **Analyze**: the extracted results are packed into a structured prompt
+   (one evidence block per file, file boundaries preserved) and sent to the
+   LLM, which answers with a plain machine-consumed description (roughly
+   40–100 words).
+4. **Feed downstream**: the inferred description becomes the payload's
+   `Info` and flows into Jev questions like any user-provided description.
+
+## Failure behavior
+
+Extraction failure for a single file downgrades that file to an
+`unavailable` evidence status — the payload continues with the rest. A
+failure of the whole inference step cancels the payload and removes it from
+the payload database so it does not linger as `queued`.
+
+## Limits
+
+- Chunk selection is deterministic (document order); one oversized chunk
+  keeps its head.
+- OCR for scanned PDFs is not enabled by default (requires building with
+  `-tags ocr` and Tesseract installed).
+
+---
+
+# docs/concepts/payload-lifecycle.md
+
+# Payload lifecycle
+
+A payload moves through these states (`core.PayloadState`):
+
+```text
+queued → exploring → inferring → selecting_classifiers → classifying
+       → generating → modifying → waiting/retrying → submiting → commiting
+       → completed | failed | cancelled
+```
+
+Terminal states: `completed`, `failed`, `cancelled`.
+
+| State | Meaning |
+| --- | --- |
+| `queued` | Generated, not yet served. |
+| `exploring` | Walking the destination tree to build directory context. |
+| `inferring` | Asking the LLM to describe directories (or the payload itself) that lack descriptions. |
+| `selecting_classifiers` | Jev picking which classifiers apply to this payload. |
+| `classifying` | Running the selected classifiers' questions. |
+| `generating` | Producing the plan/decision output. |
+| `modifying` | Adjusting the destination per classifier decisions. |
+| `waiting` / `retrying` | Backing off and retrying a transient failure. |
+| `submiting` | Writing the destination folder and its `.clonopher.yaml` helper. |
+| `commiting` | Applying the action policy (copy/move files). |
+| `completed` / `failed` / `cancelled` | Terminal. |
+
+## Cancellation
+
+Every payload owns a `context.Context` that parents all of its downstream
+work (LLM calls, Jev calls, exploration). Cancelling it:
+
+- aborts whatever the payload is doing at that moment,
+- makes `Serve` finish with state `cancelled` instead of `failed`,
+- works even while the payload is still being generated (e.g. while its
+  description is being inferred from file content).
+
+Via MCP this is the `cancel_payload` tool; in CLI mode the process simply
+exits.
+
+## Status and logs
+
+Each payload carries a `Status`: id, name, state, chosen path, iteration
+count, timestamps, and a log list. `list_payloads` / `get_payload` (MCP) and
+the CLI's live view render from it. Note: `Payload.GetState()` returns a
+JSON blob describing the *working context* for Jev questions, not the
+lifecycle state — lifecycle state lives on `Status.State`.
+
+---
+
+# docs/mcp/examples.md
+
+# MCP examples
+
+Concrete request/response shapes. Ids and paths are illustrative.
+
+## Single file, let Clonopher describe it
+
+Request:
+
+```json
+{
+  "name": "quarterly report",
+  "head": "Documents",
+  "assets": ["/home/user/Downloads/report.pdf"],
+  "actionPolicy": "copy"
+}
+```
+
+Response:
+
+```json
+{ "payload": { "id": "p-8f3a...", "name": "quarterly report" } }
+```
+
+`description` was omitted, so the payload's Info is inferred from the PDF's
+extracted content before serving begins.
+
+## Whole folders, notify policy
+
+Request:
+
+```json
+{
+  "name": "spring cleanup",
+  "head": "/home/user/Documents/archive-2026",
+  "directories": ["/home/user/Downloads", "/home/user/Pictures/screens"],
+  "actionPolicy": "notify"
+}
+```
+
+Notes: `head` is an absolute path that does not exist yet — it will be
+created. Hidden files (e.g. `.DS_Store`) are excluded; only files directly
+inside each directory are included.
+
+## Batch: one payload per source
+
+```json
+{
+  "payloads": [
+    { "name": "receipts", "head": "Documents", "assets": ["/home/user/Downloads/r1.pdf", "/home/user/Downloads/r2.pdf"], "actionPolicy": "move" },
+    { "name": "notes", "head": "Documents", "assets": ["/home/user/Downloads/n1.md"], "actionPolicy": "copy" }
+  ]
+}
+```
+
+Returns one `{ id, name }` per payload.
+
+## Waiting for results
+
+```json
+// request
+{ "ids": ["p-8f3a...", "p-2c1d..."], "timeoutSeconds": 120 }
+
+// response
+{
+  "timedOut": false,
+  "payloads": [
+    { "id": "p-8f3a...", "name": "quarterly report", "state": "completed",
+      "path": "/home/user/Documents/reports", "updatedAt": "..." },
+    { "id": "p-2c1d...", "name": "notes", "state": "failed",
+      "error": "type: unavailable | message: ... | origin: ...",
+      "updatedAt": "..." }
+  ]
+}
+```
+
+The failed payload's `error` field holds the most recent error log entry;
+call `get_payload` for its full log history.
+
+## Cancelling by name
+
+```json
+{ "name": "spring cleanup" }
+```
+
+Cancels the newest payload with that name. If you already have the id,
+prefer `{ "id": "..." }`.
+
+---
+
+# docs/mcp/overview.md
+
+# MCP overview
+
+Clonopher exposes an MCP server so AI agents can organize files directly.
+
+## What it is
+
+- Transport: **Streamable HTTP** (MCP spec), mounted by the API server.
+- Endpoint: `http://<host>:<api.port>/mcp` (default port `6520`).
+  Accepts `POST`, `GET`, and `DELETE`.
+- Server identity: name `clonopher`, version `0.1.0`.
+- Capabilities: **tools only** (no MCP resources or prompts are
+  implemented — do not expect them).
+
+## Tool groups
+
+| Group | Tools |
+| --- | --- |
+| Serving | `serve_new_payload`, `serve_multiple_payloads`, `serve_all_files_as_payload` |
+| Discovery | `get_options`, `get_config`, `reload_config`, `inspect_root` |
+| Monitoring | `list_payloads`, `get_payload`, `wait_payloads` |
+| Control | `cancel_payload` |
+
+Full contract for each tool: [tools-reference.md](tools-reference.md).
+Goal-oriented combinations: [workflows.md](workflows.md).
+
+## Key mental model
+
+Serving a payload is **asynchronous**: the serve tools validate and launch
+work, then return immediately with the payload's id and name. Everything
+long-running (exploration, LLM inference, Jev decisions, file actions)
+happens in background workers. Follow progress with `wait_payloads` or
+`get_payload`; stop it with `cancel_payload`.
+
+Generation errors (bad paths, unknown policy) come back as tool errors
+immediately; runtime errors are recorded on the payload's status instead.
+
+---
+
+# docs/mcp/setup.md
+
+# MCP setup
+
+## 1. Start Clonopher in server mode
+
+```bash
+clonopher -c ./config.yaml api --port 6520
+```
+
+The MCP server lives at `http://localhost:6520/mcp`.
+
+## 2. Connect a client
+
+Any MCP client that speaks Streamable HTTP works. Example client config:
+
+```json
+{
+  "mcpServers": {
+    "clonopher": {
+      "url": "http://localhost:6520/mcp"
+    }
+  }
+}
+```
+
+For clients that need a command instead of a URL, run Clonopher's api mode
+and point the client at the URL above; Clonopher itself does not ship an
+stdio MCP mode.
+
+## 3. Verify
+
+Call `get_options` — it should return your configured roots and the four
+action policies. If it errors, the server is not reachable or the config
+failed to load.
+
+## Notes
+
+- `api.port` in the config defaults to `6520`; the `--port` flag overrides
+  it for one run.
+- Config changes made by hand need `reload_config` (or a restart) to take
+  effect — the running server holds its config in memory.
+- `get_config` masks `api_key` values, so it is safe to call from an agent.
+
+---
+
+# docs/mcp/tools-reference.md
+
+# MCP tools reference
+
+One section per tool. All serve tools share the same asynchronous contract:
+generation/validation errors return immediately as tool errors; runtime
+work happens in the background and is visible through the monitoring tools.
+
+## PayloadInput (shared shape)
+
+The serve tools accept a `PayloadInput`:
+
+| Field | Req | Meaning |
+| --- | --- | --- |
+| `name` | yes | Payload name. |
+| `head` | yes | Destination: a root title from `get_options`, or an absolute directory path. A missing path is created. |
+| `description` | no | Description of the payload. If omitted, Clonopher infers one from the assets' content via the LLM. |
+| `assets` | yes* | Absolute file paths on this machine. (*optional in `serve_all_files_as_payload`, where `directories` can stand alone) |
+| `actionPolicy` | yes | One of `none`, `notify`, `copy`, `move`. |
+| `submit` | no | Submit the payload immediately; omit for default behavior. |
+| `commit` | no | Custom commit message/value. |
+| `jevProvider`, `llmProvider`, `jevModel`, `llmModel` | no | Provider/model overrides; omitted values are resolved from config. |
+
+---
+
+## serve_new_payload
+
+- **Purpose**: generate and serve one payload.
+- **When to use**: the default entry point for organizing a set of files.
+- **Inputs**: `PayloadInput` (see above).
+- **Outputs**: `{ payload: { id, name } }`.
+- **Side effects**: creates destination directories if missing; depending on
+  `actionPolicy`, copies or moves files; writes `.clonopher.yaml` helper
+  files into submitted directories.
+- **Errors**: bad paths, unknown policy → immediate tool error. Runtime
+  errors → recorded on the payload status (see `get_payload`).
+- **Workflow**: `get_options` → `serve_new_payload` → `wait_payloads` /
+  `get_payload`.
+
+## serve_multiple_payloads
+
+- **Purpose**: generate and serve several payloads in one operation.
+- **When to use**: batching independent organizing jobs (e.g. one payload
+  per source directory).
+- **Inputs**: `{ payloads: PayloadInput[] }`.
+- **Outputs**: `{ payloads: { id, name }[] }` — every launched payload.
+- **Side effects / errors / workflow**: identical to `serve_new_payload`,
+  per payload.
+
+## serve_all_files_as_payload
+
+- **Purpose**: one payload built from the files inside multiple directories.
+- **When to use**: "organize everything in these folders" — the caller does
+  not enumerate files.
+- **Inputs**: `PayloadInput` plus `directories` (absolute paths). `assets`
+  is optional here and merged with the directory contents.
+- **Selection rules**: hidden files and names starting with `.` are
+  excluded; only files directly inside each directory are included;
+  subdirectories are not traversed.
+- **Outputs**: `{ payload: { id, name } }` (single combined payload).
+- **Side effects / errors / workflow**: same as `serve_new_payload`.
+
+## get_options
+
+- **Purpose**: list configured roots and valid action policies.
+- **When to use**: first call before serving — learn valid `head` and
+  `actionPolicy` values.
+- **Inputs**: none.
+- **Outputs**: `{ roots: {name: path}, action_policies: {policy: description} }`.
+- **Side effects**: none (read-only).
+- **Errors**: config load failure only.
+
+## get_config
+
+- **Purpose**: show the full running configuration.
+- **When to use**: inspecting roots, providers, models, limits; `api_key`
+  values are masked, so it is safe for agents.
+- **Inputs**: none. **Outputs**: `{ config: {...} }`.
+- **Side effects**: none (read-only).
+
+## reload_config
+
+- **Purpose**: reload configuration from disk.
+- **When to use**: after editing the config file by hand — the running
+  server holds its config in memory.
+- **Inputs**: `{ path?: string }` — omit to reload the current file.
+- **Outputs**: `{ message }`.
+- **Side effects**: replaces the in-memory config; in-flight payloads keep
+  their already-resolved providers.
+- **Errors**: unreadable/invalid config file.
+
+## list_payloads
+
+- **Purpose**: short overview of payloads, newest first.
+- **When to use**: discovering running/completed payloads, or finding the
+  id of a payload you launched earlier.
+- **Inputs**: `{ state?: string, limit?: number }` — filter by state;
+  omit limit for all.
+- **Outputs**: `{ count, payloads: PayloadSummary[] }` where a summary is
+  `{ id, name, state, path?, error?, updatedAt }`.
+- **Side effects**: none (read-only).
+
+## get_payload
+
+- **Purpose**: full status of one payload.
+- **When to use**: after `wait_payloads` reports a terminal state, or to
+  inspect progress/errors of a running payload.
+- **Inputs**: `{ id: string, logLimit?: number }` — `logLimit` keeps the
+  log output small.
+- **Outputs**: the full `Status` object (state, path, logs, timestamps).
+- **Errors**: unknown id → tool error `payload <id> was not found`.
+- **Side effects**: none (read-only).
+
+## wait_payloads
+
+- **Purpose**: block until payloads reach a terminal state or timeout.
+- **When to use**: right after a serve tool — the standard way to follow
+  asynchronous work.
+- **Inputs**: `{ ids: string[], timeoutSeconds?: number }` — default 60s,
+  capped at 600s.
+- **Outputs**: `{ timedOut: boolean, payloads: PayloadSummary[] }`.
+  `timedOut: true` means some payloads are still running; call again or
+  raise the timeout.
+- **Errors**: empty `ids` → tool error.
+- **Side effects**: none beyond waiting.
+
+## cancel_payload
+
+- **Purpose**: cancel a running payload by id or name.
+- **When to use**: stopping work that is taking too long or was launched by
+  mistake. Works even while the payload is still being generated (e.g.
+  while its Info is inferred from file content).
+- **Inputs**: `{ id?: string, name?: string }` — id wins; if both are given
+  and the id is unknown, it is an error. Name lookup picks the **newest**
+  matching payload.
+- **Outputs**: `{ payload: PayloadSummary }` — state `cancelled`, unless the
+  payload was already terminal (completed/failed keep their state).
+- **Side effects**: cancels the payload's context; in-flight LLM/Jev calls
+  abort at the next context check.
+- **Errors**: neither id nor name given; unknown id; no payload with that
+  name.
+
+## inspect_root
+
+- **Purpose**: show a root's directory tree as a flat list.
+- **When to use**: before choosing a `head`, to understand what already
+  exists under a root.
+- **Inputs**: `{ head: string, path?: string, depth?: number }` — `head` is
+  a root title or absolute path; `path` is an optional sub-directory under
+  it; `depth` defaults to 1, capped at 3.
+- **Outputs**: `{ root: {name, path, brief?, explored}, entries: [{name,
+  path, parentPath, brief?, explored, depth}] }`.
+- **Side effects**: may explore the target on demand (populates the global
+  map and can write `.clonopher.yaml` helpers for submitted directories).
+- **Errors**: empty `head`; unknown root/path.
+
+---
+
+# docs/mcp/troubleshooting.md
+
+# MCP troubleshooting
+
+## "payload <id> was not found"
+
+The id came from a previous server run — the payload database is in-memory
+and does not survive restarts. Use `list_payloads` to see what exists now.
+
+## A payload sits in `queued` forever
+
+Usually a generation-time failure that happened after insertion (e.g. the
+LLM call for Info inference failed). Check `get_payload` logs. Clonopher
+removes such payloads automatically on inference failure; if you see a
+stuck `queued` payload, the server likely died mid-generation — restart it.
+
+## Repeated 502 / "reset after 30s" errors
+
+Your gateway chain (e.g. 9Router → Cloudflare Workers AI) is killing slow
+requests. Fixes, in order:
+
+1. Make sure the provider's `retry.retryables` includes transient types
+   (`unavailable`, `connReset`, `timeout`, `rateLimited`, ...). Without
+   `unavailable`, a 502 fails on the first attempt with no retry.
+2. If all three attempts hit the same wall, the model is too slow for the
+   gateway timeout — pick a faster model or a provider with a longer
+   timeout. Changing models is the last lever, not the first.
+3. Remember the server holds config in memory: after editing the config,
+   call `reload_config`.
+
+## Log order looks reversed in the CLI
+
+The CLI dumps payload logs first, then global `[App]` logs — not
+chronological. Read timestamps, not position.
+
+## wait_payloads returns timedOut: true
+
+Not an error: the payloads are still running. Call again with a larger
+`timeoutSeconds` (capped at 600) or check `get_payload` for progress.
+
+## cancel_payload says cancelled but files moved anyway
+
+Cancellation is cooperative: work already in flight (a filesystem copy in
+progress) finishes. The state becomes `cancelled` at the next context
+check, not mid-syscall.
+
+## get_config shows masked keys
+
+Expected: `api_key` values are replaced with `"set"` so agents can inspect
+config safely. The real keys are still used for provider calls.
+
+---
+
+# docs/mcp/workflows.md
+
+# MCP workflows
+
+Tools alone are not enough — these are the combinations that achieve goals.
+
+## Organize a group of files
+
+1. **Discover** — `get_options`: learn valid roots and policies.
+2. **Inspect** (optional) — `inspect_root` on the target root to see what
+   exists and pick a sensible `head`.
+3. **Serve** — `serve_new_payload` with the files as `assets` (absolute
+   paths). Omit `description` to let Clonopher infer it from content.
+4. **Wait** — `wait_payloads` with the returned id.
+5. **Inspect result** — `get_payload` if `state` is `failed` or you need
+   details; the summary's `path` tells you where files landed.
+
+## Organize whole directories
+
+1. `get_options`.
+2. `serve_all_files_as_payload` with `directories` (one or more absolute
+   paths). Hidden files are skipped automatically; subdirectories are not
+   traversed.
+3. `wait_payloads` → `get_payload` as above.
+
+## Batch independent jobs
+
+1. `serve_multiple_payloads` with one `PayloadInput` per job.
+2. `wait_payloads` with all returned ids at once.
+3. Check summaries; `get_payload` only the ones that failed.
+
+## Dry-run before touching files
+
+1. Serve one payload with `actionPolicy: "none"`.
+2. `get_payload` → read the chosen `path` and the decision logs.
+3. Re-serve with `copy` or `move` once the decision looks right.
+
+## Recover from a bad launch
+
+1. `list_payloads` to find the payload (by id or name).
+2. `cancel_payload` — works even while it is still generating.
+3. Fix the input and serve again; the cancelled payload keeps its status
+   for the audit trail.
+
+## Tune the running server
+
+1. Edit `clonopher.config.yaml` by hand.
+2. `reload_config` (optionally with a new `path`).
+3. `get_config` to confirm what the server now holds (keys masked).
+
+## Rules of thumb
+
+- Always use **absolute** paths for assets, directories, and explicit head
+  paths; root titles come from `get_options`.
+- Serving is async: never assume a payload finished when the serve tool
+  returned — use `wait_payloads`.
+- Runtime errors live on the payload status, not in the tool result.
+- One payload per coherent group of files; use
+  `serve_multiple_payloads` for unrelated groups.
+
+---
+
+# docs/development/contributing.md
+
+# Contributing
+
+## Build and test
+
+```bash
+go build ./...        # compile everything
+go vet ./...          # static checks
+go test ./...         # full suite
+gofmt -l .            # formatting check (fix with gofmt -w)
+```
+
+Some tests are environment-dependent and skip/fail without setup:
+
+- `TestLln` (providers) needs a real API key.
+- `TestConcurrentPayloadUpload` needs a live server on `:6520`.
+
+## Conventions
+
+- Standard library first; avoid new dependencies without a concrete reason.
+- Small, consumer-oriented interfaces; no speculative abstraction.
+- Typed errors via `loggy.AppErr` with an `ErTp` type and the origin
+  wrapped (`%w`-style), so retryers can match on them.
+- Contexts propagate: every long-running call takes a `context.Context`
+  parented to the caller's (payloads parent everything to `Payload.Ctx`).
+- Code and comments stay in English.
+- Run the smallest meaningful validation for your change, not always the
+  whole suite.
+
+## Repo map
+
+See [concepts/architecture.md](../concepts/architecture.md#code-layout) for
+the package layout. Payload behavior lives in `app/core/`, filesystem and
+directory context in `app/burrow/`, providers in `app/providers/`, content
+extraction in `app/readfile/`, and the MCP surface in `mcp/`.
+
+## Before opening a PR
+
+- `go build ./...` and `go vet ./...` clean.
+- New non-trivial logic has at least one small test.
+- Config-shape changes are reflected in `docs/configuration.md`.
+- New MCP tools are documented in `docs/mcp/tools-reference.md` and
+  registered with a description that states side effects and error
+  behavior.
+
+---
+
+# docs/development/extending-clonopher.md
+
+# Extending Clonopher
+
+## Classifiers (`.cls.yaml`)
+
+Place files in `<config dir>/classifiers/`. A classifier defines what Jev
+asks about your files and which actions its criteria trigger:
+
+```yaml
+type: qa
+instructions: "Is this file a personal document or work-related?"
+brief: "Sorts files by personal vs work context."
+criteria:
+  personal:
+    description: "Files tied to personal life (bills, hobbies, travel)."
+    action: CopyToPersonal
+  work:
+    description: "Files tied to jobs, projects, clients."
+    action: CopyToWork
+generate:
+  infer_prompt: "Describe an existing directory in one sentence."
+  compose_prompt: "Propose a name and brief for a new directory."
+```
+
+- `instructions` + `brief` become the Jev question and selection label.
+- Each `criteria` entry binds a decision to an action by title.
+- `generate` overrides the two LLM-driven prompts; empty fields fall back
+  to built-in defaults.
+- A classifier named `Default` replaces the built-in default classifier.
+
+## Actions (`.act.yaml`)
+
+Place files in `<config dir>/actions/`. Actions are reusable filesystem
+operations (move, copy, notify variants) that classifier criteria reference
+by title. Keep action titles stable — classifiers reference them by name.
+
+## Providers
+
+Add entries under `jev_providers.all` or `llm_providers.all` in the config:
+
+```yaml
+my-provider:
+  url: https://api.example.com/v1/systemone
+  api_key: "Bearer sk-..."
+  models: [model-a, model-b]
+  active_model: model-a
+  question_limit: 25     # Jev pools
+  criteria_limit: 40
+  input_limit: 1500      # LLM pools: chars of extracted content per file
+  retry:
+    max_atempt: 3
+    delay: 5s
+    retryables: [httpDoError, networkConn, dnsResolution, connRefused,
+                 connReset, connTimeout, tlsShake, timeout, rateLimited,
+                 unavailable, internalServer]
+```
+
+Then point `active_provider` / `active_model` at it. Providers speak
+OpenAI-compatible chat over HTTP; the transport classifies failures into
+typed errors so the retryer can match on them.
+
+## Adding an MCP tool
+
+1. Write the handler in `mcp/mcphandlers.go`: an input struct with
+   `jsonschema` tags, an output struct, and a closure returning
+   `(*mcp.CallToolResult, Output, error)`.
+2. Register it in `mcp/mcpServer.go` with a description that states side
+   effects and error behavior.
+3. Document it in `docs/mcp/tools-reference.md` and add a test in
+   `mcp/mcphandlers_test.go`.
+
+## Adding a payload state
+
+States live in `app/core/coreStatus.go` (`PayloadState` constants +
+`IsTerminal`). If the state is terminal, add it there and teach the TUI
+marker switch in `app/core/coreTUI.go` about it.

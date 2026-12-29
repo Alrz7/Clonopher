@@ -4,6 +4,8 @@ import (
 	"clonopher/app/burrow"
 	"clonopher/app/core"
 	"clonopher/internal/loggy"
+	"context"
+	"sync"
 	"testing"
 	"time"
 )
@@ -104,5 +106,58 @@ func TestSummarize(t *testing.T) {
 	sum = summarize(core.Status{Id: "x", State: core.PayloadStateCompleted})
 	if sum.Error != "" {
 		t.Errorf("Error = %v, want empty without error logs", sum.Error)
+	}
+}
+
+func TestCancelPayload(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	dir := &burrow.Directory{Mu: &sync.RWMutex{}, Path: t.TempDir()}
+	p := &core.Payload{
+		Status: &core.Status{
+			Mu:        &sync.RWMutex{},
+			Id:        "cancel-test-1",
+			Name:      "Soup Payload",
+			State:     core.PayloadStateQueued,
+			UpdatedAt: time.Now(),
+			Directory: dir,
+		},
+		Dir:    dir,
+		Ctx:    ctx,
+		Cancel: cancel,
+	}
+	core.PDB.Insert(p)
+	defer core.PDB.Remove(p.Status.Id)
+
+	cancelPayload := CancelPayload()
+
+	// by name: the payload's context is cancelled and its state becomes cancelled
+	_, out, err := cancelPayload(context.Background(), nil, CancelPayloadInput{Name: "Soup Payload"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ctx.Err() == nil {
+		t.Error("payload context was not cancelled")
+	}
+	if out.Payload.State != string(core.PayloadStateCancelled) {
+		t.Errorf("state = %v, want cancelled", out.Payload.State)
+	}
+
+	// by id: found even though the name no longer matters
+	_, out, err = cancelPayload(context.Background(), nil, CancelPayloadInput{Id: "cancel-test-1", Name: "anything"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Payload.Id != "cancel-test-1" {
+		t.Errorf("id = %v, want cancel-test-1", out.Payload.Id)
+	}
+
+	// neither id nor name: an error, not a silent no-op
+	if _, _, err = cancelPayload(context.Background(), nil, CancelPayloadInput{}); err == nil {
+		t.Error("expected an error when neither id nor name is given")
+	}
+
+	// unknown id: an error
+	if _, _, err = cancelPayload(context.Background(), nil, CancelPayloadInput{Id: "nope"}); err == nil {
+		t.Error("expected an error for an unknown id")
 	}
 }

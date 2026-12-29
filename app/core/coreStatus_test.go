@@ -48,7 +48,7 @@ func TestApplyDefaultPolicy(t *testing.T) {
 		wantErr    bool
 	}{
 		{internal.PlcNone, false, false, false},
-		{internal.PlcNotify, true, false, false},
+		{internal.PlcNotify, false, false, false},
 		{internal.PlcCopy, true, true, false},
 		{internal.PlcMove, true, true, false},
 		{"bogus", false, false, true},

@@ -247,7 +247,7 @@ func setCliFlags() {
 	)
 	flags.StringVarP(
 		&policy, "policy", "p", internal.PlcNotify,
-		"Action policy: copy, move, notify, ask-copy, or ask-move.",
+		"Action policy: copy, move, notify",
 	)
 	flags.StringVarP(
 		&logLevel, "loglevel", "l", "",

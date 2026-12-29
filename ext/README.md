@@ -27,7 +27,7 @@ app:
   # Application run mode. The example configuration uses API mode.
   run_mode: api
 
-  # Supported action policies: copy, move, notify, ask-copy, ask-move.
+  # Supported action policies: copy, move, notify
   action_policy: notify
 
   # Local directory where uploaded files are staged before processing.
@@ -101,7 +101,7 @@ api:
 | `roots` | Map of named destination directories. The map key is the root name; the value is its filesystem path. |
 | `default_root` | Existing directory path used by the CLI when no `--dst` value is provided. |
 | `run_mode` | Application run mode. The sample uses `api`. |
-| `action_policy` | Default behavior for file actions: `copy`, `move`, `notify`, `ask-copy`, or `ask-move`. |
+| `action_policy` | Default behavior for file actions: `copy`, `move`, `notify`. |
 | `default_upload_dir` | Directory used to store uploaded files before they are processed. It must be writable by Clonopher. |
 
 **`roots` versus `default_root`:** `roots` defines named destinations, while `default_root` is a direct path. For example, `--dst work` selects the path assigned to the `work` key in `roots`; without `--dst`, the CLI uses `default_root`.
@@ -162,7 +162,7 @@ The `cli` command also accepts:
 | `-s`, `--src` | Comma-separated source paths. Parentheses can group multiple files as one payload. |
 | `-i`, `--info` | Comma-separated descriptions corresponding to source paths. Use `-` to skip a description. |
 | `-d`, `--dst` | Destination root name from `roots`, or a directory path. |
-| `-p`, `--policy` | Action policy: `copy`, `move`, `notify`, `ask-copy`, or `ask-move`. |
+| `-p`, `--policy` | Action policy: `copy`, `move`, `notify`. |
 | `-l`, `--loglevel` | CLI log level. |
 
 The `api` command accepts `-P` / `--port` to override the API port.

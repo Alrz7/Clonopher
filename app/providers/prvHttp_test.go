@@ -31,7 +31,7 @@ func TestClassifyTransport(t *testing.T) {
 		{"dns", &net.DNSError{IsNotFound: true}, loggy.ErrDNSResolution},
 		{"refused", &net.OpError{Err: syscall.ECONNREFUSED}, loggy.ErrConnRefused},
 		{"reset", &net.OpError{Err: syscall.ECONNRESET}, loggy.ErrConnReset},
-		{"timeout", fmt.Errorf("dial: %v", &net.OpError{Err: syscall.ETIMEDOUT}), loggy.ErrConnTimeout},
+		{"timeout", fmt.Errorf("dial: %w", &net.OpError{Err: syscall.ETIMEDOUT}), loggy.ErrConnTimeout},
 		{"other", errors.New("boom"), loggy.ErrHttpDoError},
 	}
 

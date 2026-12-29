@@ -4,6 +4,7 @@ import (
 	"clonopher/app/burrow"
 	"clonopher/app/config"
 	"clonopher/app/providers"
+	"clonopher/app/readfile"
 	"clonopher/internal"
 	"clonopher/internal/loggy"
 	"context"
@@ -85,7 +86,10 @@ func (p PayloadInput) Generate() (*Payload, error) {
 		UpdatedAt: now,
 	}
 
+	ctx, Cancel := context.WithCancel(context.Background())
 	Payload := Payload{
+		Ctx:    ctx,
+		Cancel: Cancel,
 		Head:   p.Head,
 		Assets: assets,
 		Info: &Info{
@@ -104,6 +108,19 @@ func (p PayloadInput) Generate() (*Payload, error) {
 	}
 	PDB.Insert(&Payload)
 	// Stats.AddNew(id, name, dir)
+
+	// No description provided: infer one from the assets' content.
+	if p.Description == "" {
+		desc, err := readfile.GetInfo(Payload.Ctx, llmProvider, llmModel, assets)
+		if err != nil {
+			// The payload is already in the PDB: drop it on a generation
+			// failure so a never-served payload does not linger as queued.
+			Payload.Cancel()
+			PDB.Remove(Payload.Status.Id)
+			return nil, err
+		}
+		Payload.Info.Description = desc
+	}
 
 	return &Payload, nil
 }
@@ -181,7 +198,7 @@ func (p *Payload) SelectRelevantClassifiers(c *ClsConfig) (*releventCls, error) 
 
 	if len(req.Questions) > 0 {
 
-		sctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		sctx, cancel := context.WithTimeout(p.Ctx, 6*time.Minute)
 		defer cancel()
 
 		resp, err := req.ComparedSend(sctx)
@@ -318,7 +335,7 @@ func ApplyDefaultPolicy(assets burrow.Assets, actionPolicy string) (submit bool,
 	case internal.PlcCopy:
 		submit = true
 		commit = assets.CopyAll
-		
+
 	case internal.PlcMove:
 		submit = true
 		commit = assets.MoveAll
@@ -362,5 +379,5 @@ func SelectFilesByPath(path string) ([]string, error) {
 		return nil, err
 	}
 
-	return dir.Files, nil
+	return dir.GetFilesAsPaths(), nil
 }

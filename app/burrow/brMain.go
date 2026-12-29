@@ -153,3 +153,13 @@ func CheckSelectedRoot(head string) (*Directory, error) {
 	}
 	return dir, nil
 }
+
+func (d *Directory) GetFilesAsPaths() []string {
+	var res []string
+	d.Mu.RLock()
+	defer d.Mu.RUnlock()
+	for _, file := range d.Files {
+		res = append(res, filepath.Join(d.Path, file))
+	}
+	return res
+}

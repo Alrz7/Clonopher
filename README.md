@@ -41,17 +41,21 @@ Clonopher organizes files using their context, directory structure, and configur
 
 ```text
 .
-├── api/                  # HTTP server, routes, and handlers
+├── api/                  # HTTP server, routes, and handlers (mounts the MCP server)
 ├── app/
+│   ├── burrow/           # Directory tree, roots, and the shared global map
 │   ├── config/           # Application configuration types and setup
-│   ├── core/             # Payload processing and decision loop
+│   ├── core/             # Payload processing, decision loop, status, and TUI
 │   ├── providers/        # Jev and language-model provider definitions
+│   ├── readfile/         # File content extraction and LLM analysis
 │   ├── appMain.go        # Application bootstrap
 │   └── appConfig.go      # Cobra commands and CLI flags
 ├── internal/
 │   ├── fileSystem/       # Filesystem helpers, directory and staging data
-│   ├── loggy/            # Logging and error helpers
+│   ├── loggy/            # Logging, typed errors, and the retryer
 │   └── ...
+├── mcp/                  # MCP server: tools and handlers
+├── ext/client/           # Embedded web UI (Vite/React)
 └── ...                   # Entry point and other project files
 ```
 
@@ -128,7 +132,7 @@ clonopher -c ./config.yaml cli \
 | `-s, --src` | Comma-separated source paths. Parentheses can group multiple files: `src1,(src2a,src2b),src3`. |
 | `-i, --info` | Comma-separated descriptions matching the source entries. Use `-` to skip a description. |
 | `-d, --dst` | Destination root name from `app.roots`, or a directory path. Defaults to `app.default_root`. |
-| `-p, --policy` | Action policy: `copy`, `move`, `notify`, `ask-copy`, or `ask-move`. Default: `notify`. |
+| `-p, --policy` | Action policy: `copy`, `move`, `notify`. Default: `notify`. |
 | `-l, --loglevel` | CLI log level. |
 
 ### `api`
@@ -170,6 +174,26 @@ The current routes registered by the API server are:
 5. Monitor processing through the payload stats and logs endpoints.
 
 Uploaded files are stored under `app.default_upload_dir`. Staging metadata is persisted in `StagingProfiles.yaml` inside the application config directory.
+
+## MCP server
+
+The API server also hosts an MCP server at `/mcp` (Streamable HTTP), so AI agents can organize files directly:
+
+```json
+{
+  "mcpServers": {
+    "clonopher": { "url": "http://localhost:6520/mcp" }
+  }
+}
+```
+
+Tools cover serving payloads (single, multiple, or whole directories), discovering roots and policies, monitoring and cancelling payloads, and inspecting directory trees. See the [MCP docs](docs/mcp/overview.md).
+
+## Documentation
+
+- [SKILL.md](SKILL.md) — agent entry point (Agent Skills format).
+- [llms.txt](llms.txt) — machine-readable doc index; [llms-full.txt](llms-full.txt) merges everything.
+- [docs/](docs/index.md) — getting started, configuration, concepts, MCP reference, and contributing guides.
 
 ## Status
 

@@ -46,7 +46,7 @@ func (a ActMove) Run(p *Payload) (reserve bool, err error) {
 	}
 	req.Questions[internal.Destination] = q
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(p.Ctx, 6*time.Minute)
 	defer cancel()
 	resp, err := req.ComparedSend(ctx)
 	if err != nil {

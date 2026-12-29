@@ -424,6 +424,86 @@ func WaitPayloads() func(
 	}
 }
 
+type CancelPayloadInput struct {
+	Id   string `json:"id,omitempty" jsonschema:"ID of the payload to cancel, as returned by serve_new_payload or list_payloads."`
+	Name string `json:"name,omitempty" jsonschema:"Name of the payload to cancel; used only when id is omitted. If several payloads share the name, the newest one is cancelled."`
+}
+
+type CancelPayloadOutput struct {
+	Payload PayloadSummary `json:"payload" jsonschema:"Status of the cancelled payload."`
+}
+
+func CancelPayload() func(
+	context.Context,
+	*mcp.CallToolRequest,
+	CancelPayloadInput,
+) (*mcp.CallToolResult, CancelPayloadOutput, error) {
+
+	return func(
+		ctx context.Context,
+		ctr *mcp.CallToolRequest,
+		in CancelPayloadInput,
+	) (*mcp.CallToolResult, CancelPayloadOutput, error) {
+
+		payload, err := findPayload(in.Id, in.Name)
+		if err != nil {
+			return nil, CancelPayloadOutput{}, err
+		}
+
+		// Cancel first: in-flight work stops at the next ctx check.
+		payload.Cancel()
+
+		payload.Status.Mu.RLock()
+		terminal := payload.Status.State.IsTerminal()
+		payload.Status.Mu.RUnlock()
+
+		// An already finished payload keeps its state; a live one becomes
+		// cancelled (a running Serve reports the same via finishErr).
+		if !terminal {
+			payload.SetState(core.PayloadStateCancelled)
+		}
+
+		return nil, CancelPayloadOutput{Payload: summarize(payload.Snapshot())}, nil
+	}
+}
+
+// findPayload looks a payload up by id, falling back to name; when several
+// payloads share a name, the newest one wins.
+func findPayload(id, name string) (*core.Payload, error) {
+	if id == "" && name == "" {
+		return nil, loggy.Say("either id or name is required")
+	}
+
+	core.PDB.Mu.RLock()
+	defer core.PDB.Mu.RUnlock()
+
+	if id != "" {
+		payload, ok := core.PDB.All[id]
+		if !ok {
+			return nil, loggy.Sayf("payload %v was not found", id)
+		}
+		return payload, nil
+	}
+
+	var match *core.Payload
+	var newest time.Time
+	for _, payload := range core.PDB.All {
+		payload.Status.Mu.RLock()
+		nameMatch := payload.Status.Name == name
+		updatedAt := payload.Status.UpdatedAt
+		payload.Status.Mu.RUnlock()
+
+		if nameMatch && (match == nil || updatedAt.After(newest)) {
+			match = payload
+			newest = updatedAt
+		}
+	}
+	if match == nil {
+		return nil, loggy.Sayf("no payload named %v was found", name)
+	}
+	return match, nil
+}
+
 // ---------- roots ----------
 
 // The SDK schema generator cannot handle a self-referential output type, so

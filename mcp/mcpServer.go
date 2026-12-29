@@ -132,6 +132,19 @@ func Setup() http.Handler {
 	mcp.AddTool(
 		server,
 		&mcp.Tool{
+			Name: "cancel_payload",
+			Description: "Cancel a running payload by id or name: its context is " +
+				"cancelled, in-flight work stops, and its state becomes cancelled. " +
+				"Works while a payload is still being generated (e.g. while its Info " +
+				"is being inferred from file content). Payloads that already " +
+				"completed or failed keep their state.",
+		},
+		CancelPayload(),
+	)
+
+	mcp.AddTool(
+		server,
+		&mcp.Tool{
 			Name: "inspect_root",
 			Description: "Show a root's directory tree as a flat list of entries " +
 				"with parentPath and depth, each with its stored brief. Explores " +

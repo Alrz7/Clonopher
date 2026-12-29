@@ -8,6 +8,7 @@ import (
 )
 
 func (p *Payload) Serve() (string, error) {
+	defer p.Cancel()
 	var releventClassifiers *releventCls
 
 	run := func() (bool, error) {
@@ -31,7 +32,7 @@ func (p *Payload) Serve() (string, error) {
 		if p.Dir.Info == nil {
 			p.Dir.Mu.RUnlock()
 			p.SetState(PayloadStateInferring)
-			err := p.Dir.InferDirInfo(p.Providers.LlmProvider, p.Providers.LlmModel, p.inferSystemPrompt())
+			err := p.Dir.InferDirInfo(p.Ctx, p.Providers.LlmProvider, p.Providers.LlmModel, p.inferSystemPrompt())
 			if err != nil {
 				return false, err
 			}
@@ -74,19 +75,30 @@ func (p *Payload) Serve() (string, error) {
 
 	reserve, err := run()
 	if err != nil {
-		p.SetState(PayloadStateFailed)
+		p.finishErr()
 		return "", err
 	}
 	for reserve {
 		reserve, err = run()
 		if err != nil {
-			p.SetState(PayloadStateFailed)
+			p.finishErr()
 			return "", err
 		}
 	}
 
 	p.SetState(PayloadStateCompleted)
 	return p.Dir.Path, nil
+}
+
+// finishErr marks the terminal state after a run() failure: a cancelled
+// context (e.g. the cancel_payload tool) reads as cancelled, anything else
+// as failed.
+func (p *Payload) finishErr() {
+	if p.Ctx.Err() != nil {
+		p.SetState(PayloadStateCancelled)
+		return
+	}
+	p.SetState(PayloadStateFailed)
 }
 
 func (p *Payload) Classify(req *providers.JevRequest, classifiers *releventCls) (*Actions, error) {
@@ -102,7 +114,7 @@ func (p *Payload) Classify(req *providers.JevRequest, classifiers *releventCls) 
 		}
 	}
 
-	sctx, cancel := context.WithTimeout(context.Background(), 600*time.Second)
+	sctx, cancel := context.WithTimeout(p.Ctx, 10*time.Minute)
 	defer cancel()
 
 	req.State = p.GetState()

@@ -173,7 +173,7 @@ func (p *Payload) NewDirectoryWithInfo() error {
 			{Role: "user", Content: string(feed)},
 		},
 	}
-	sctx, cancel := context.WithTimeout(context.Background(), 600*time.Second)
+	sctx, cancel := context.WithTimeout(p.Ctx, 6*time.Minute)
 	defer cancel()
 	resp, err := req.SendTo(sctx, req.Model)
 	if err != nil {
