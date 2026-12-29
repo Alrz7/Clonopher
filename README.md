@@ -99,6 +99,26 @@ llm_providers:
 
 `roots` maps friendly root names to directory paths. `default_root` is a directory path used when `cli` is run without `--dst`. Provider-specific fields are defined by `app/providers`; they are not shown here because the provider type definition is not part of the source snapshot used for this README.
 
+## MCP server
+
+The API server also hosts an MCP server at `/mcp` (Streamable HTTP), so AI agents can organize files directly:
+
+```json
+{
+  "mcpServers": {
+    "clonopher": { "url": "http://localhost:6520/mcp" }
+  }
+}
+```
+
+Tools cover serving payloads (single, multiple, or whole directories), discovering roots and policies, monitoring and cancelling payloads, and inspecting directory trees. See the [MCP docs](docs/mcp/overview.md).
+
+## Documentation
+
+- [SKILL.md](SKILL.md) — agent entry point (Agent Skills format).
+- [llms.txt](llms.txt) — machine-readable doc index; [llms-full.txt](llms-full.txt) merges everything.
+- [docs/](docs/index.md) — getting started, configuration, concepts, MCP reference, and contributing guides.
+
 ## CLI
 
 The command structure is:
@@ -174,26 +194,6 @@ The current routes registered by the API server are:
 5. Monitor processing through the payload stats and logs endpoints.
 
 Uploaded files are stored under `app.default_upload_dir`. Staging metadata is persisted in `StagingProfiles.yaml` inside the application config directory.
-
-## MCP server
-
-The API server also hosts an MCP server at `/mcp` (Streamable HTTP), so AI agents can organize files directly:
-
-```json
-{
-  "mcpServers": {
-    "clonopher": { "url": "http://localhost:6520/mcp" }
-  }
-}
-```
-
-Tools cover serving payloads (single, multiple, or whole directories), discovering roots and policies, monitoring and cancelling payloads, and inspecting directory trees. See the [MCP docs](docs/mcp/overview.md).
-
-## Documentation
-
-- [SKILL.md](SKILL.md) — agent entry point (Agent Skills format).
-- [llms.txt](llms.txt) — machine-readable doc index; [llms-full.txt](llms-full.txt) merges everything.
-- [docs/](docs/index.md) — getting started, configuration, concepts, MCP reference, and contributing guides.
 
 ## Status
 
